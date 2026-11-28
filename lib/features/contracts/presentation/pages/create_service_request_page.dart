@@ -11,7 +11,14 @@ import 'package:smart_drone_inspection/features/contracts/domain/models/service_
 import 'package:smart_drone_inspection/features/contracts/presentation/providers/contract_providers.dart';
 
 class CreateServiceRequestPage extends ConsumerStatefulWidget {
-  const CreateServiceRequestPage({super.key});
+  const CreateServiceRequestPage({
+    super.key,
+    this.sourceInspectionId,
+    this.initialAssetId,
+  });
+
+  final String? sourceInspectionId;
+  final String? initialAssetId;
 
   @override
   ConsumerState<CreateServiceRequestPage> createState() =>
@@ -86,17 +93,24 @@ class _CreateServiceRequestPageState
         .createRequest(
           CreateServiceRequestInput(
             assetId: _selectedAssetId!,
+            sourceInspectionId: widget.sourceInspectionId,
             description: _description.text.trim(),
             requestedFrom: _isoDate(effectiveDate),
             requestedUntil: _isoDate(effectiveDate),
             windowStart: _windowStart,
             windowEnd: _windowEnd,
-            requestType: _requestType,
-            recurrenceUnit: _requestType == 'RECURRING' ? 'MONTH' : null,
-            recurrenceInterval: _requestType == 'RECURRING'
+            requestType:
+                widget.sourceInspectionId != null ? 'ONE_TIME' : _requestType,
+            recurrenceUnit:
+                widget.sourceInspectionId == null && _requestType == 'RECURRING'
+                ? 'MONTH'
+                : null,
+            recurrenceInterval:
+                widget.sourceInspectionId == null && _requestType == 'RECURRING'
                 ? _recurrenceMonths
                 : null,
-            occurrenceCount: count,
+            occurrenceCount:
+                widget.sourceInspectionId != null ? null : count,
           ),
         );
     if (!mounted) return;
@@ -119,7 +133,13 @@ class _CreateServiceRequestPageState
     final assets = (ref.watch(assetListProvider).value ?? const <Asset>[])
         .where((a) => a.isActive)
         .toList();
-    _selectedAssetId ??= assets.isNotEmpty ? assets.first.id : null;
+    if (_selectedAssetId == null && assets.isNotEmpty) {
+      final preferred = widget.initialAssetId;
+      _selectedAssetId =
+          (preferred != null && assets.any((a) => a.id == preferred))
+          ? preferred
+          : assets.first.id;
+    }
     final leadDays =
         ref.watch(serviceRequestLeadDaysProvider).value ??
         minimumInspectionLeadDays;

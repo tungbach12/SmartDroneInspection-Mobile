@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
@@ -24,10 +25,14 @@ class InspectionDetailPage extends ConsumerStatefulWidget {
     super.key,
     required this.inspectionId,
     this.initialTab = 0,
+    this.paymentReturnStatus,
+    this.paymentReturnCode,
   });
 
   final String inspectionId;
   final int initialTab;
+  final String? paymentReturnStatus;
+  final String? paymentReturnCode;
 
   @override
   ConsumerState<InspectionDetailPage> createState() =>
@@ -102,6 +107,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
           }
         }
       case ApiError(:final failure):
+        _refreshBundle();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(describeApiFailure(context, failure))),
         );
@@ -121,18 +127,33 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
 
     switch (res) {
       case ApiSuccess(:final data):
-        final fileName = 'inspection-report-v${version.versionNo}.pdf';
-        final saved = await FilePicker.saveFile(
-          dialogTitle: fileName,
-          fileName: fileName,
-          bytes: data,
-        );
-        if (mounted && saved != null) {
+        if (data.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.l10n.documentSavedTo(fileName))),
+            const SnackBar(content: Text('Report PDF is empty or unavailable.')),
           );
+          return;
+        }
+        final fileName = 'inspection-report-v${version.versionNo}.pdf';
+        try {
+          final saved = await FilePicker.saveFile(
+            dialogTitle: fileName,
+            fileName: fileName,
+            bytes: data,
+          );
+          if (mounted && saved != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.l10n.documentSavedTo(fileName))),
+            );
+          }
+        } catch (err) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not save $fileName: $err')),
+            );
+          }
         }
       case ApiError(:final failure):
+        _refreshBundle();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(describeApiFailure(context, failure))),
         );
@@ -149,18 +170,33 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
 
     switch (res) {
       case ApiSuccess(:final data):
-        final fileName = paid ? 'payment-receipt.pdf' : 'payment-notice.pdf';
-        final saved = await FilePicker.saveFile(
-          dialogTitle: fileName,
-          fileName: fileName,
-          bytes: data,
-        );
-        if (mounted && saved != null) {
+        if (data.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.l10n.documentSavedTo(fileName))),
+            const SnackBar(content: Text('Payment document PDF is empty or unavailable.')),
           );
+          return;
+        }
+        final fileName = paid ? 'payment-receipt.pdf' : 'payment-notice.pdf';
+        try {
+          final saved = await FilePicker.saveFile(
+            dialogTitle: fileName,
+            fileName: fileName,
+            bytes: data,
+          );
+          if (mounted && saved != null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(context.l10n.documentSavedTo(fileName))),
+            );
+          }
+        } catch (err) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not save $fileName: $err')),
+            );
+          }
         }
       case ApiError(:final failure):
+        _refreshBundle();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(describeApiFailure(context, failure))),
         );
@@ -201,6 +237,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l10n.reportAcceptedSuccess)));
       case ApiError(:final failure):
+        _refreshBundle();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(describeApiFailure(context, failure))),
         );
@@ -230,38 +267,55 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
     }
 
     final reasonCtrl = TextEditingController();
+    String? validationError;
     final submitted = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.clarificationTitle),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              l10n.clarificationPolicyNote(priorCount + 1),
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonCtrl,
-              maxLines: 4,
-              decoration: InputDecoration(
-                hintText: l10n.clarificationReasonHint,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(l10n.clarificationTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.clarificationPolicyNote(priorCount + 1),
+                style: Theme.of(ctx).textTheme.bodySmall,
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 4,
+                onChanged: (_) {
+                  if (validationError != null) {
+                    setDialogState(() => validationError = null);
+                  }
+                },
+                decoration: InputDecoration(
+                  hintText: l10n.clarificationReasonHint,
+                  errorText: validationError,
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (reasonCtrl.text.trim().isEmpty) {
+                  setDialogState(
+                    () => validationError = 'Enter a reason before submitting.',
+                  );
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
+              child: Text(l10n.confirm),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.confirm),
-          ),
-        ],
       ),
     );
     final reason = reasonCtrl.text.trim();
@@ -285,6 +339,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l10n.clarificationSubmitted)));
       case ApiError(:final failure):
+        _refreshBundle();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(describeApiFailure(context, failure))),
         );
@@ -321,6 +376,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
           _refreshBundle();
         }
       case ApiError(:final failure):
+        _refreshBundle();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(describeApiFailure(context, failure))),
         );
@@ -338,11 +394,62 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
     switch (res) {
       case ApiSuccess(:final data):
         final uri = Uri.tryParse(data.checkoutUrl);
-        if (uri != null) {
-          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        if (uri == null || data.checkoutUrl.trim().isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('VNPay checkout link is invalid. Please try again.'),
+            ),
+          );
+          return;
+        }
+        try {
+          final launched = await launchUrl(
+            uri,
+            mode: LaunchMode.externalApplication,
+          );
+          if (mounted && !launched) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Could not open the VNPay payment page.'),
+              ),
+            );
+          }
+        } catch (err) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Could not open VNPay: $err')),
+            );
+          }
         }
         _refreshBundle();
       case ApiError(:final failure):
+        _refreshBundle();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(describeApiFailure(context, failure))),
+        );
+    }
+  }
+
+  Future<void> _cancelUnpaidOrder() async {
+    setState(() => _actionBusy = true);
+    final res = await ref
+        .read(inspectionRepositoryProvider)
+        .cancelUnpaidPaymentOrder(widget.inspectionId);
+    if (!mounted) return;
+    setState(() => _actionBusy = false);
+
+    switch (res) {
+      case ApiSuccess():
+        _refreshBundle();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Previous unpaid payment order cleared. You can choose a payment method again.',
+            ),
+          ),
+        );
+      case ApiError(:final failure):
+        _refreshBundle();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(describeApiFailure(context, failure))),
         );
@@ -387,7 +494,9 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
           value: bundleAsync,
           onRetry: _refreshBundle,
           builder: (bundle) {
-            final versions = bundle.reportVersions;
+            final versions = bundle.reportVersions
+                .where((v) => v.isPublished)
+                .toList();
             final openVersion = versions.isEmpty
                 ? null
                 : versions.firstWhere(
@@ -406,6 +515,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
                 _OfficialReportTab(
                   inspectionId: widget.inspectionId,
                   bundle: bundle,
+                  publishedVersions: versions,
                   openVersion: openVersion,
                   busy: _actionBusy,
                   onSelectVersion: (id) =>
@@ -417,12 +527,15 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
                   bundle: bundle,
                   openVersion: openVersion,
                   busy: _actionBusy,
+                  paymentReturnStatus: widget.paymentReturnStatus,
+                  paymentReturnCode: widget.paymentReturnCode,
                   onRefresh: () async => _refreshBundle(),
                   onDownloadPdf: _downloadReportPdf,
                   onAcceptReport: _acceptReport,
                   onRequestClarification: _requestClarification,
                   onPaySepay: _payWithSepay,
                   onPayVnpay: _payWithVnpay,
+                  onCancelUnpaidOrder: _cancelUnpaidOrder,
                   onDownloadPaymentDocument: _downloadPaymentDocument,
                 ),
               ],
@@ -829,6 +942,7 @@ class _OfficialReportTab extends ConsumerWidget {
   const _OfficialReportTab({
     required this.inspectionId,
     required this.bundle,
+    required this.publishedVersions,
     required this.openVersion,
     required this.busy,
     required this.onSelectVersion,
@@ -838,6 +952,7 @@ class _OfficialReportTab extends ConsumerWidget {
 
   final String inspectionId;
   final CustomerInspectionBundle bundle;
+  final List<InspectionReportVersion> publishedVersions;
   final InspectionReportVersion? openVersion;
   final bool busy;
   final ValueChanged<String> onSelectVersion;
@@ -847,7 +962,7 @@ class _OfficialReportTab extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    if (bundle.reportVersions.isEmpty || openVersion == null) {
+    if (publishedVersions.isEmpty || openVersion == null) {
       return EmptyState(
         icon: Icons.description_outlined,
         title: l10n.noReportVersionsYet,
@@ -866,17 +981,20 @@ class _OfficialReportTab extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _VerdictExpiryBanner(
+            verifications: bundle.reinspectionVerifications,
+          ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (bundle.reportVersions.length > 1)
+                  if (publishedVersions.length > 1)
                     DropdownButtonFormField<String>(
                       initialValue: openVersion!.id,
                       items: [
-                        for (final v in bundle.reportVersions)
+                        for (final v in publishedVersions)
                           DropdownMenuItem(
                             value: v.id,
                             child: Text(
@@ -1038,18 +1156,23 @@ class _SettlementTab extends StatelessWidget {
     required this.bundle,
     required this.openVersion,
     required this.busy,
+    this.paymentReturnStatus,
+    this.paymentReturnCode,
     required this.onRefresh,
     required this.onDownloadPdf,
     required this.onAcceptReport,
     required this.onRequestClarification,
     required this.onPaySepay,
     required this.onPayVnpay,
+    required this.onCancelUnpaidOrder,
     required this.onDownloadPaymentDocument,
   });
 
   final CustomerInspectionBundle bundle;
   final InspectionReportVersion? openVersion;
   final bool busy;
+  final String? paymentReturnStatus;
+  final String? paymentReturnCode;
   final Future<void> Function() onRefresh;
   final ValueChanged<InspectionReportVersion> onDownloadPdf;
   final ValueChanged<InspectionReportVersion> onAcceptReport;
@@ -1057,6 +1180,7 @@ class _SettlementTab extends StatelessWidget {
   onRequestClarification;
   final VoidCallback onPaySepay;
   final VoidCallback onPayVnpay;
+  final VoidCallback onCancelUnpaidOrder;
   final ValueChanged<bool> onDownloadPaymentDocument;
 
   @override
@@ -1250,12 +1374,86 @@ class _SettlementTab extends StatelessWidget {
                             label: Text(l10n.downloadOfficialPdf),
                           ),
                         ),
+                        if (bundle.inspection.status.toUpperCase() ==
+                            'COMPLETED') ...[
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.tonalIcon(
+                              key: const Key('request-reinspection-btn'),
+                              onPressed: busy
+                                  ? null
+                                  : () {
+                                      final params = <String, String>{
+                                        'sourceInspectionId':
+                                            bundle.inspection.id,
+                                        if (bundle.inspection.assetId != null &&
+                                            bundle.inspection.assetId!
+                                                .isNotEmpty)
+                                          'assetId': bundle.inspection.assetId!,
+                                      };
+                                      context.push(
+                                        Uri(
+                                          path: '/requests/new',
+                                          queryParameters: params,
+                                        ).toString(),
+                                      );
+                                    },
+                              icon: const Icon(Icons.replay_rounded),
+                              label: const Text('Request Re-inspection'),
+                            ),
+                          ),
+                        ],
                       ],
                     )
                   : isAccepted
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (paymentReturnStatus != null &&
+                            paymentReturnStatus != 'success') ...[
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.errorContainer,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              paymentReturnCode == 'invalid_signature'
+                                  ? 'Payment verification failed. Your invoice remains unpaid — please retry below.'
+                                  : 'The previous online payment session was cancelled or did not complete. Please select a payment method below to retry.',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onErrorContainer,
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ] else if (paymentReturnStatus == 'success') ...[
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              'Confirming payment with gateway… Pull to refresh if status has not updated yet.',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onPrimaryContainer,
+                                  ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
                         Text(
                           l10n.net15Notice,
                           style: Theme.of(context).textTheme.bodySmall,
@@ -1274,6 +1472,15 @@ class _SettlementTab extends StatelessWidget {
                           icon: const Icon(Icons.open_in_new_rounded),
                           label: Text(l10n.payWithVnpay),
                         ),
+                        if (payment?.orderCode != null) ...[
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            key: const Key('reset-unpaid-order-btn'),
+                            onPressed: busy ? null : onCancelUnpaidOrder,
+                            icon: const Icon(Icons.restart_alt_rounded),
+                            label: const Text('Reset unpaid payment order'),
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         TextButton.icon(
                           onPressed: busy ? null : onRefresh,

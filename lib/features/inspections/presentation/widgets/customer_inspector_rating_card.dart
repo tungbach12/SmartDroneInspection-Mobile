@@ -25,7 +25,8 @@ class CustomerInspectorRatingCard extends ConsumerWidget {
           return const SizedBox.shrink();
         }
         final myRating = bundle.myRating;
-        final canOpen = bundle.canRate;
+        final canOpen =
+            bundle.canRate && (myRating == null || myRating.editable);
         if (!canOpen && myRating == null) {
           return const SizedBox.shrink();
         }
@@ -57,6 +58,21 @@ class CustomerInspectorRatingCard extends ConsumerWidget {
                             : l10n.rateInspectorSubtitle,
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
+                      if (myRating != null && !canOpen)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            bundle.ineligibleReason?.trim().isNotEmpty == true
+                                ? bundle.ineligibleReason!.trim()
+                                : 'The 7-day rating edit window has closed.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(
+                                    context,
+                                  ).colorScheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -112,6 +128,7 @@ class _RatingFormSheetState extends ConsumerState<_RatingFormSheet> {
   late Map<String, int> _criteria;
   late TextEditingController _commentController;
   bool _saving = false;
+  String? _submitError;
 
   static const _defaultCustomerCriteria = <String>[
     'evidenceQuality',
@@ -229,6 +246,22 @@ class _RatingFormSheetState extends ConsumerState<_RatingFormSheet> {
               ),
             ),
             const SizedBox(height: 12),
+            if (_submitError != null) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _submitError!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onErrorContainer,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             FilledButton(
               key: const Key('submit-inspector-rating-btn'),
               onPressed: _saving ? null : _submit,
@@ -267,7 +300,10 @@ class _RatingFormSheetState extends ConsumerState<_RatingFormSheet> {
   }
 
   Future<void> _submit() async {
-    setState(() => _saving = true);
+    setState(() {
+      _saving = true;
+      _submitError = null;
+    });
     final res = await ref
         .read(inspectionRepositoryProvider)
         .upsertInspectorRating(
@@ -287,9 +323,7 @@ class _RatingFormSheetState extends ConsumerState<_RatingFormSheet> {
         );
         Navigator.of(context).pop(true);
       case ApiError(:final failure):
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(describeApiFailure(context, failure))),
-        );
+        setState(() => _submitError = describeApiFailure(context, failure));
     }
   }
 }

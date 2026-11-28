@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
+import 'package:smart_drone_inspection/core/network/api_error_formatter.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
@@ -29,10 +30,13 @@ class SepayQrDialog extends StatefulWidget {
 
 class _SepayQrDialogState extends State<SepayQrDialog> {
   Timer? _pollTimer;
+  bool _polling = false;
   bool _checking = false;
   bool _mockBusy = false;
   bool _qrLoadError = false;
   String? _copiedKey;
+  String? _statusMessage;
+  bool _statusIsError = false;
 
   late final ({String? bank, String? accountNumber, String? accountHolder})
   _bankInfo = _parseBankInfo(widget.details.checkoutUrl);
@@ -71,20 +75,42 @@ class _SepayQrDialogState extends State<SepayQrDialog> {
   }
 
   Future<void> _pollStatus({bool silent = false}) async {
-    if (_checking) return;
+    if (_polling) return;
+    _polling = true;
     if (!silent) {
-      setState(() => _checking = true);
+      setState(() {
+        _checking = true;
+        _statusMessage = null;
+        _statusIsError = false;
+      });
     }
-    final res = await widget.checkPaymentStatus();
-    if (!mounted) return;
-    if (!silent) {
-      setState(() => _checking = false);
-    }
-    if (res case ApiSuccess(:final data)) {
-      if (data.paid || data.paymentStatus.toUpperCase() == 'PAID') {
-        _pollTimer?.cancel();
-        Navigator.of(context).pop(true);
-        widget.onSettled();
+    try {
+      final res = await widget.checkPaymentStatus();
+      if (!mounted) return;
+      switch (res) {
+        case ApiSuccess(:final data):
+          if (data.paid || data.paymentStatus.toUpperCase() == 'PAID') {
+            _pollTimer?.cancel();
+            Navigator.of(context).pop(true);
+            widget.onSettled();
+          } else if (!silent) {
+            setState(() {
+              _statusMessage = 'Payment not confirmed yet. Complete the bank transfer and check again.';
+              _statusIsError = false;
+            });
+          }
+        case ApiError(:final failure):
+          if (!silent) {
+            setState(() {
+              _statusMessage = describeApiFailure(context, failure);
+              _statusIsError = true;
+            });
+          }
+      }
+    } finally {
+      _polling = false;
+      if (mounted && !silent) {
+        setState(() => _checking = false);
       }
     }
   }
@@ -113,9 +139,10 @@ class _SepayQrDialogState extends State<SepayQrDialog> {
         Navigator.of(context).pop(true);
         widget.onSettled();
       case ApiError(:final failure):
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(failure.message)),
-        );
+        setState(() {
+          _statusMessage = describeApiFailure(context, failure);
+          _statusIsError = true;
+        });
     }
   }
 
@@ -237,6 +264,27 @@ class _SepayQrDialogState extends State<SepayQrDialog> {
                 ],
               ),
             ),
+            if (_statusMessage != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _statusIsError
+                      ? theme.colorScheme.errorContainer
+                      : theme.colorScheme.surfaceContainerHighest,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  _statusMessage!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: _statusIsError
+                        ? theme.colorScheme.onErrorContainer
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
