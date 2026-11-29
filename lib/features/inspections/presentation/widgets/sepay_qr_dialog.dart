@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
+<<<<<<< HEAD
 import 'package:smart_drone_inspection/core/network/api_error_formatter.dart';
+=======
+import 'package:smart_drone_inspection/core/network/api_failure.dart';
+>>>>>>> 3080723 (feat(contracts): build Step 3 online deposit UI, PDF receipt download, and Step 4 guidance)
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
