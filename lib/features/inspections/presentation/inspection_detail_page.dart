@@ -6,6 +6,7 @@ import 'package:smart_drone_inspection/core/localization/app_localizations_conte
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
+import 'package:smart_drone_inspection/features/contracts/presentation/pages/order_chat_page.dart';
 import 'package:smart_drone_inspection/features/inspections/data/inspection_repository.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection_evidence.dart';
@@ -726,6 +727,25 @@ class _TrackingTab extends StatelessWidget {
                     Text(
                       '${l10n.flightPermitLabel}: ${inspection.flightPermitFileName}',
                       style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  if (inspection.serviceRequestId != null &&
+                      inspection.serviceRequestId!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      key: const Key('inspection-order-chat-btn'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => OrderChatPage(
+                            requestId: inspection.serviceRequestId!.trim(),
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.support_agent_outlined,
+                        size: 18,
+                      ),
+                      label: Text(l10n.orderChatTitle),
                     ),
                   ],
                 ],
