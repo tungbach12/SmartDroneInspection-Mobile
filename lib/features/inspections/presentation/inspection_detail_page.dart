@@ -1250,28 +1250,39 @@ class _SettlementTab extends StatelessWidget {
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 10),
-                    if (payment.serviceBaseAmount != null)
+                    if (payment.isDepositPaid &&
+                        payment.depositAmount != null &&
+                        payment.depositAmount! > 0) ...[
                       _InvoiceLine(
-                        label: l10n.preVatBase,
-                        value: formatVnd(payment.serviceBaseAmount),
+                        label: 'Contract total',
+                        value: formatVnd(payment.amount),
                       ),
-                    if (payment.vatRate != null && payment.vatAmount != null)
                       _InvoiceLine(
-                        label: l10n.vatLabel(
-                          payment.vatRate!.toStringAsFixed(0),
-                        ),
-                        value: '+${formatVnd(payment.vatAmount)}',
+                        label:
+                            'Deposit paid (${(payment.depositRate ?? 30).toStringAsFixed(0)}%)',
+                        value: '-${formatVnd(payment.depositAmount)}',
                       ),
-                    const Divider(height: 18),
+                      const Divider(height: 18),
+                    ],
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          isPaid ? l10n.totalPaid : l10n.amountToPay,
+                          isPaid
+                              ? l10n.totalPaid
+                              : payment.isDepositPaid
+                              ? 'Remaining balance (70%)'
+                              : l10n.amountToPay,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         Text(
-                          formatVnd(payment.amount),
+                          formatVnd(
+                            !isPaid &&
+                                    payment.isDepositPaid &&
+                                    payment.balanceAmount != null
+                                ? payment.balanceAmount
+                                : payment.amount,
+                          ),
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(
                                 fontWeight: FontWeight.w800,
