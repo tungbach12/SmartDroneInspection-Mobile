@@ -91,6 +91,7 @@ class ServiceRequestOccurrence {
     this.inspectionId,
     this.assignedAt,
     this.totalPrice,
+    this.depositAllocatedAmount,
     this.paymentStatus,
     this.reportAcceptedAt,
   });
@@ -107,6 +108,8 @@ class ServiceRequestOccurrence {
       inspectionId: json['inspectionId'] as String?,
       assignedAt: json['assignedAt'] as String?,
       totalPrice: (json['totalPrice'] as num?)?.toDouble(),
+      depositAllocatedAmount: (json['depositAllocatedAmount'] as num?)
+          ?.toDouble(),
       paymentStatus: json['paymentStatus'] as String?,
       reportAcceptedAt: json['reportAcceptedAt'] as String?,
     );
@@ -122,6 +125,7 @@ class ServiceRequestOccurrence {
   final String? inspectionId;
   final String? assignedAt;
   final double? totalPrice;
+  final double? depositAllocatedAmount;
   final String? paymentStatus;
   final String? reportAcceptedAt;
 }
@@ -150,6 +154,16 @@ class ServiceRequest {
     this.contractContentType,
     this.contractSizeBytes,
     this.contractUploadedAt,
+    this.depositRate,
+    this.depositStatus,
+    this.depositAmount,
+    this.depositMethod,
+    this.depositOrderCode,
+    this.depositReference,
+    this.depositNote,
+    this.depositReceiptFileName,
+    this.depositReceiptContentType,
+    this.depositConfirmedAt,
     this.currentQuote,
     this.occurrences = const <ServiceRequestOccurrence>[],
     this.messages = const <ServiceRequestMessage>[],
@@ -181,6 +195,16 @@ class ServiceRequest {
       contractContentType: json['contractContentType'] as String?,
       contractSizeBytes: (json['contractSizeBytes'] as num?)?.toInt(),
       contractUploadedAt: json['contractUploadedAt'] as String?,
+      depositRate: (json['depositRate'] as num?)?.toDouble(),
+      depositStatus: json['depositStatus'] as String?,
+      depositAmount: (json['depositAmount'] as num?)?.toDouble(),
+      depositMethod: json['depositMethod'] as String?,
+      depositOrderCode: (json['depositOrderCode'] as num?)?.toInt(),
+      depositReference: json['depositReference'] as String?,
+      depositNote: json['depositNote'] as String?,
+      depositReceiptFileName: json['depositReceiptFileName'] as String?,
+      depositReceiptContentType: json['depositReceiptContentType'] as String?,
+      depositConfirmedAt: json['depositConfirmedAt'] as String?,
       createdAt: (json['createdAt'] as String?) ?? '',
       currentQuote: quoteRaw is Map
           ? ServiceRequestQuote.fromJson(Map<String, dynamic>.from(quoteRaw))
@@ -227,14 +251,28 @@ class ServiceRequest {
   final String? contractContentType;
   final int? contractSizeBytes;
   final String? contractUploadedAt;
+  final double? depositRate;
+  final String? depositStatus;
+  final double? depositAmount;
+  final String? depositMethod;
+  final int? depositOrderCode;
+  final String? depositReference;
+  final String? depositNote;
+  final String? depositReceiptFileName;
+  final String? depositReceiptContentType;
+  final String? depositConfirmedAt;
   final String createdAt;
   final ServiceRequestQuote? currentQuote;
   final List<ServiceRequestOccurrence> occurrences;
   final List<ServiceRequestMessage> messages;
 
-  /// Matches frontend `getEffectiveRequestStatus`: if occurrences already moved
-  /// to ASSIGNED / COMPLETED, elevate OPEN -> ASSIGNED.
+  /// Matches frontend `getEffectiveRequestStatus`: elevates OPEN -> ASSIGNED when
+  /// occurrences are active, and marks CANCELLED when all occurrences are cancelled.
   String get effectiveStatus {
+    if (occurrences.isNotEmpty &&
+        occurrences.every((o) => o.status == 'CANCELLED')) {
+      return 'CANCELLED';
+    }
     if (status == 'OPEN' &&
         occurrences.any(
           (o) => o.status == 'ASSIGNED' || o.status == 'COMPLETED',
@@ -248,6 +286,40 @@ class ServiceRequest {
     return messages
         .where((m) => m.readAt == null && m.authorUserId != currentUserId)
         .length;
+  }
+
+  double resolveDepositRate({double fallbackRate = 30}) =>
+      depositRate ?? fallbackRate;
+
+  double computeContractTotalVnd() {
+    final activeOccurrences = occurrences
+        .where((o) => o.status != 'CANCELLED')
+        .toList();
+    final occSum = activeOccurrences.fold<double>(
+      0,
+      (sum, occ) => sum + (occ.totalPrice ?? 0),
+    );
+    if (occSum > 0) return occSum;
+    final unit =
+        currentQuote?.pricePerOccurrenceVnd ??
+        currentQuote?.pricePerOccurrenceUsd ??
+        0;
+    final count = activeOccurrences.isNotEmpty
+        ? activeOccurrences.length
+        : (requestType == 'RECURRING' ? (occurrenceCount ?? 1) : 1);
+    return unit * count;
+  }
+
+  double computeDepositAmount({double fallbackRate = 30}) {
+    if (depositAmount != null) return depositAmount!;
+    final total = computeContractTotalVnd();
+    final rate = resolveDepositRate(fallbackRate: fallbackRate);
+    return (total * rate / 100).roundToDouble();
+  }
+
+  /// Electronic (SEPAY/VNPAY) or waived deposits unlock dispatch immediately on PAID.
+  bool get isDepositClearedForDispatch {
+    return depositStatus == null || depositStatus == 'PAID';
   }
 }
 

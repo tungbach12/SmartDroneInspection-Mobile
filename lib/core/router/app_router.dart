@@ -160,6 +160,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/contracts/:requestId',
+        redirect: (_, state) =>
+            '/requests/${state.pathParameters['requestId']}',
+      ),
+      GoRoute(
         path: '/requests/:requestId/chat',
         pageBuilder: (context, state) => _buildSmoothPage(
           state: state,

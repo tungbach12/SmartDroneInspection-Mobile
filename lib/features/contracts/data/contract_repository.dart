@@ -7,6 +7,7 @@ import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/network/providers.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
+import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
 
 class ContractRepository {
   ContractRepository(this._dio);
@@ -117,6 +118,107 @@ class ContractRepository {
     try {
       final response = await _dio.get<List<int>>(
         '/contracts/requests/$requestId/signed-contract',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      return ApiResult.success(
+        Uint8List.fromList(response.data ?? const <int>[]),
+      );
+    } on DioException catch (e) {
+      return ApiResult.failure(mapDioError(e));
+    }
+  }
+
+  Future<ApiResult<double>> getDepositRatePolicy() async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/contracts/requests/deposit-policy',
+      );
+      final raw = response.data?['depositRate'];
+      return ApiResult.success(raw is num ? raw.toDouble() : 30.0);
+    } on DioException catch (e) {
+      return ApiResult.failure(mapDioError(e));
+    }
+  }
+
+  Future<ApiResult<SepayCheckoutDetails>> createDepositSepayLink(
+    String requestId,
+  ) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/contracts/requests/$requestId/deposit/sepay-link',
+      );
+      return ApiResult.success(SepayCheckoutDetails.fromJson(response.data!));
+    } on DioException catch (e) {
+      return ApiResult.failure(mapDioError(e));
+    }
+  }
+
+  Future<ApiResult<void>> mockConfirmDepositSepayPayment(
+    String requestId,
+  ) async {
+    try {
+      await _dio.post<void>(
+        '/contracts/requests/$requestId/deposit/sepay/mock-pay',
+      );
+      return const ApiResult.success(null);
+    } on DioException catch (e) {
+      return ApiResult.failure(mapDioError(e));
+    }
+  }
+
+  Future<ApiResult<VnpayCheckoutDetails>> createDepositVnpayUrl(
+    String requestId,
+  ) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/contracts/requests/$requestId/deposit/vnpay-url',
+        queryParameters: const {'mobileClient': true},
+      );
+      return ApiResult.success(VnpayCheckoutDetails.fromJson(response.data!));
+    } on DioException catch (e) {
+      return ApiResult.failure(mapDioError(e));
+    }
+  }
+
+  Future<ApiResult<ServiceRequest>> cancelUnpaidDepositOrder(
+    String requestId,
+  ) async {
+    try {
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/contracts/requests/$requestId/deposit/cancel-order',
+      );
+      return ApiResult.success(ServiceRequest.fromJson(response.data!));
+    } on DioException catch (e) {
+      return ApiResult.failure(mapDioError(e));
+    }
+  }
+
+  Future<ApiResult<ReportPaymentStatus>> checkDepositPaymentStatus(
+    String requestId,
+  ) async {
+    final res = await getRequest(requestId);
+    return switch (res) {
+      ApiSuccess(:final data) => ApiResult.success(
+        ReportPaymentStatus(
+          paymentStatus: data.depositStatus == 'PAID' ? 'PAID' : 'PAYMENT_DUE',
+          paid: data.depositStatus == 'PAID',
+          reportAccepted: true,
+          amount: data.depositAmount,
+          orderCode: data.depositOrderCode,
+          paymentMethod: data.depositMethod,
+          paymentReference: data.depositReference,
+        ),
+      ),
+      ApiError(:final failure) => ApiResult.failure(failure),
+    };
+  }
+
+  Future<ApiResult<Uint8List>> downloadDepositReceiptBytes(
+    String requestId,
+  ) async {
+    try {
+      final response = await _dio.get<List<int>>(
+        '/contracts/requests/$requestId/deposit/receipt',
         options: Options(responseType: ResponseType.bytes),
       );
       return ApiResult.success(
