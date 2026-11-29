@@ -11,6 +11,7 @@ import 'package:smart_drone_inspection/features/auth/presentation/login_page.dar
 import 'package:smart_drone_inspection/features/auth/presentation/providers/session_provider.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/register_page.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
+import 'package:smart_drone_inspection/features/contracts/presentation/pages/service_request_detail_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/providers/contract_providers.dart';
 import 'package:smart_drone_inspection/features/dashboard/presentation/customer_dashboard_page.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
@@ -332,6 +333,179 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(settled, isTrue);
+    },
+  );
+
+  testWidgets(
+    'ServiceRequestDetailPage shows contract deposit QR/VNPay when pending',
+    (tester) async {
+      final pendingReq = ServiceRequest.fromJson({
+        'id': 'req-dep-1',
+        'ownerCustomerId': 'cust-1',
+        'assetId': 'asset-1',
+        'description': 'Bridge thermal inspection',
+        'requestedFrom': '2026-11-25T08:00:00Z',
+        'requestedUntil': '2026-11-25T17:00:00Z',
+        'timezone': 'Asia/Ho_Chi_Minh',
+        'windowStart': '08:00',
+        'windowEnd': '17:00',
+        'requestType': 'RECURRING',
+        'occurrenceCount': 3,
+        'status': 'CONTRACT_SIGNED',
+        'contractFileName': 'signed-contract.pdf',
+        'contractSizeBytes': 102400,
+        'createdAt': '2026-10-20T08:00:00Z',
+        'depositRate': 30,
+        'depositStatus': 'PENDING',
+        'depositAmount': 9000000,
+      });
+
+      await tester.pumpWidget(
+        _wrapApp(const ServiceRequestDetailPage(requestId: 'req-dep-1'), [
+          assetListProvider.overrideWith(() => _StubAssetsNotifier(const [])),
+          contractDepositRateProvider.overrideWith((ref) async => 30.0),
+          serviceRequestDetailProvider('req-dep-1')
+              .overrideWith((ref) async => pendingReq),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('deposit-pay-sepay-btn')),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.byKey(const Key('deposit-pay-sepay-btn')), findsOneWidget);
+      expect(find.byKey(const Key('deposit-pay-vnpay-btn')), findsOneWidget);
+      expect(find.text('9,000,000 ₫'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ServiceRequestDetailPage requires online Sepay or VNPay deposit when deposit is PENDING',
+    (tester) async {
+      final pendingDepositReq = ServiceRequest.fromJson({
+        'id': 'req-dep-2',
+        'ownerCustomerId': 'cust-1',
+        'assetId': 'asset-1',
+        'description': 'Bridge thermal inspection',
+        'requestedFrom': '2026-11-25T08:00:00Z',
+        'requestedUntil': '2026-11-25T17:00:00Z',
+        'timezone': 'Asia/Ho_Chi_Minh',
+        'windowStart': '08:00',
+        'windowEnd': '17:00',
+        'requestType': 'ONE_TIME',
+        'status': 'CONTRACT_SIGNED',
+        'contractFileName': 'signed-contract.pdf',
+        'contractSizeBytes': 102400,
+        'createdAt': '2026-10-20T08:00:00Z',
+        'depositRate': 25,
+        'depositStatus': 'PENDING',
+        'depositAmount': 2500000,
+      });
+
+      expect(pendingDepositReq.isDepositClearedForDispatch, isFalse);
+
+      await tester.pumpWidget(
+        _wrapApp(const ServiceRequestDetailPage(requestId: 'req-dep-2'), [
+          assetListProvider.overrideWith(() => _StubAssetsNotifier(const [])),
+          contractDepositRateProvider.overrideWith((ref) async => 25.0),
+          serviceRequestDetailProvider('req-dep-2')
+              .overrideWith((ref) async => pendingDepositReq),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('deposit-pay-vnpay-btn')),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.byKey(const Key('deposit-pay-sepay-btn')), findsOneWidget);
+      expect(find.byKey(const Key('deposit-pay-vnpay-btn')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ServiceRequestDetailPage unlocks guidance and exposes deposit receipt proof when online deposit is PAID',
+    (tester) async {
+      final paidOnlineReq = ServiceRequest.fromJson({
+        'id': 'req-dep-3',
+        'ownerCustomerId': 'cust-1',
+        'assetId': 'asset-1',
+        'description': 'Solar panel inspection',
+        'requestedFrom': '2026-11-25T08:00:00Z',
+        'requestedUntil': '2026-11-25T17:00:00Z',
+        'timezone': 'Asia/Ho_Chi_Minh',
+        'windowStart': '08:00',
+        'windowEnd': '17:00',
+        'requestType': 'ONE_TIME',
+        'status': 'CONTRACT_SIGNED',
+        'contractFileName': 'signed-contract.pdf',
+        'contractSizeBytes': 102400,
+        'createdAt': '2026-10-20T08:00:00Z',
+        'depositRate': 30,
+        'depositStatus': 'PAID',
+        'depositAmount': 3000000,
+        'depositMethod': 'SEPAY',
+        'depositReference': 'SP-2026-10',
+        'depositReceiptFileName': 'contract-deposit-receipt-req-dep-.pdf',
+        'occurrences': [
+          {
+            'id': 'occ-1',
+            'occurrenceIndex': 1,
+            'plannedStartAt': '2026-12-01T01:00:00Z',
+            'plannedEndAt': '2026-12-01T03:00:00Z',
+            'status': 'PENDING_ASSIGNMENT',
+            'totalPrice': 10000000,
+          },
+        ],
+      });
+
+      expect(paidOnlineReq.isDepositClearedForDispatch, isTrue);
+
+      await tester.pumpWidget(
+        _wrapApp(const ServiceRequestDetailPage(requestId: 'req-dep-3'), [
+          assetListProvider.overrideWith(() => _StubAssetsNotifier(const [])),
+          contractDepositRateProvider.overrideWith((ref) async => 30.0),
+          serviceRequestDetailProvider('req-dep-3')
+              .overrideWith((ref) async => paidOnlineReq),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('download-deposit-receipt-btn')),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(
+        find.byKey(const Key('download-deposit-receipt-btn')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('SP-2026-10'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.textContaining('No action is required right now'),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(
+        find.textContaining('No action is required right now'),
+        findsOneWidget,
+      );
     },
   );
 }

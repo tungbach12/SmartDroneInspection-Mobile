@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/contracts/data/contract_repository.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
+import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
 
 void main() {
   test('formatters format VND currency, locations, and 20-day lead date', () {
@@ -56,6 +59,23 @@ void main() {
 
     expect(req.effectiveStatus, 'ASSIGNED');
     expect(req.unreadCountForUser('cust-1'), 1);
+
+    final cancelledReq = ServiceRequest.fromJson({
+      'id': 'req-2',
+      'assetId': 'asset-1',
+      'description': 'Cancelled single flight',
+      'status': 'ASSIGNED',
+      'occurrences': [
+        {
+          'id': 'occ-2',
+          'occurrenceIndex': 1,
+          'plannedStartAt': '2026-11-10T08:00:00Z',
+          'plannedEndAt': '2026-11-10T17:00:00Z',
+          'status': 'CANCELLED',
+        },
+      ],
+    });
+    expect(cancelledReq.effectiveStatus, 'CANCELLED');
   });
 
   group('ContractRepository', () {
@@ -136,6 +156,89 @@ void main() {
               );
               return;
             }
+            if (options.method == 'GET' &&
+                options.path == '/contracts/requests/deposit-policy') {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {'depositRate': 25},
+                ),
+              );
+              return;
+            }
+            if (options.method == 'POST' &&
+                options.path ==
+                    '/contracts/requests/req-1/deposit/sepay-link') {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'orderCode': 778899,
+                    'amount': 4500000,
+                    'paymentLinkId': '778899',
+                    'checkoutUrl': 'https://vietqr.app/img?des=SDI778899',
+                    'qrCode': 'SDI778899',
+                  },
+                ),
+              );
+              return;
+            }
+            if (options.method == 'POST' &&
+                options.path == '/contracts/requests/req-1/deposit/vnpay-url') {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: {
+                    'paymentUrl': 'https://sandbox.vnpayment.vn/pay',
+                    'orderCode': 778899,
+                  },
+                ),
+              );
+              return;
+            }
+            if (options.method == 'POST' &&
+                options.path ==
+                    '/contracts/requests/req-1/deposit/cancel-order') {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: _requestJson(status: 'CONTRACT_SIGNED'),
+                ),
+              );
+              return;
+            }
+            if (options.method == 'GET' &&
+                options.path == '/contracts/requests/req-1') {
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: _requestJson(
+                    status: 'CONTRACT_SIGNED',
+                    depositStatus: 'PAID',
+                    depositAmount: 4500000,
+                    depositMethod: 'SEPAY',
+                    depositReference: 'SP-2026-01',
+                  ),
+                ),
+              );
+              return;
+            }
+            if (options.method == 'GET' &&
+                options.path == '/contracts/requests/req-1/deposit/receipt') {
+              handler.resolve(
+                Response<List<int>>(
+                  requestOptions: options,
+                  statusCode: 200,
+                  data: [37, 80, 68, 70],
+                ),
+              );
+              return;
+            }
             handler.reject(DioException(requestOptions: options));
           },
         ),
@@ -177,10 +280,57 @@ void main() {
       final policyRes = await repo.getSchedulingPolicyLeadDays();
       expect((policyRes as ApiSuccess<int>).data, 10);
     });
+
+    test(
+      'computes contract deposit and exercises deposit repository endpoints',
+      () async {
+        final recurring = ServiceRequest.fromJson({
+          ..._requestJson(status: 'CONTRACT_SIGNED'),
+          'requestType': 'RECURRING',
+          'occurrenceCount': 3,
+          'depositReceiptContentType': 'application/pdf',
+        });
+        expect(recurring.computeContractTotalVnd(), 45000000);
+        expect(recurring.computeDepositAmount(fallbackRate: 30), 13500000);
+        expect(recurring.computeDepositAmount(fallbackRate: 25), 11250000);
+        expect(recurring.depositReceiptContentType, 'application/pdf');
+
+        final depositPolicy = await repo.getDepositRatePolicy();
+        expect((depositPolicy as ApiSuccess<double>).data, 25);
+
+        final sepay = await repo.createDepositSepayLink('req-1');
+        expect(
+          (sepay as ApiSuccess<SepayCheckoutDetails>).data.orderCode,
+          778899,
+        );
+
+        final vnpay = await repo.createDepositVnpayUrl('req-1');
+        expect(vnpay, isA<ApiSuccess<VnpayCheckoutDetails>>());
+        expect(requests.last.queryParameters['mobileClient'], true);
+
+        final cleared = await repo.cancelUnpaidDepositOrder('req-1');
+        expect(cleared, isA<ApiSuccess<ServiceRequest>>());
+
+        final statusRes = await repo.checkDepositPaymentStatus('req-1');
+        final statusData = (statusRes as ApiSuccess<ReportPaymentStatus>).data;
+        expect(statusData.paid, isTrue);
+        expect(statusData.amount, 4500000);
+        expect(statusData.paymentMethod, 'SEPAY');
+
+        final receipt = await repo.downloadDepositReceiptBytes('req-1');
+        expect((receipt as ApiSuccess<Uint8List>).data, [37, 80, 68, 70]);
+      },
+    );
   });
 }
 
-Map<String, dynamic> _requestJson({String status = 'QUOTED'}) => {
+Map<String, dynamic> _requestJson({
+  String status = 'QUOTED',
+  String? depositStatus,
+  double? depositAmount,
+  String? depositMethod,
+  String? depositReference,
+}) => {
   'id': 'req-1',
   'ownerCustomerId': 'cust-1',
   'assetId': 'asset-1',
@@ -192,6 +342,10 @@ Map<String, dynamic> _requestJson({String status = 'QUOTED'}) => {
   'windowEnd': '17:00',
   'requestType': 'ONE_TIME',
   'status': status,
+  'depositStatus': ?depositStatus,
+  'depositAmount': ?depositAmount,
+  'depositMethod': ?depositMethod,
+  'depositReference': ?depositReference,
   'createdAt': '2026-10-20T08:00:00Z',
   'currentQuote': {
     'id': 'q-1',

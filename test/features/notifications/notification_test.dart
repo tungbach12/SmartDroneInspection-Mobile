@@ -29,6 +29,10 @@ void main() {
         '/assets/asset-7',
       );
       expect(resolveMobileNotificationRoute('/client/contracts'), '/requests');
+      expect(
+        resolveMobileNotificationRoute('/client/contracts?requestId=req-77'),
+        '/requests/req-77',
+      );
       expect(resolveMobileNotificationRoute(''), isNull);
     },
   );
