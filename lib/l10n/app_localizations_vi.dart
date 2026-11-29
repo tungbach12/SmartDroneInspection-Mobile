@@ -981,4 +981,51 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get ratingSavedMessage => 'Đã lưu đánh giá.';
+
+  @override
+  String depositSectionTitle(Object rate) {
+    return 'Đặt cọc hợp đồng ($rate%)';
+  }
+
+  @override
+  String get depositRequiredStatus => 'Chờ đặt cọc';
+
+  @override
+  String get depositPaidStatus => 'Đã đặt cọc';
+
+  @override
+  String get depositNonRefundableNotice =>
+      'Khoản cọc trực tuyến không hoàn lại sau khi ký hợp đồng qua Sepay VietQR hoặc VNPay để mở khóa điều phối đội bay.';
+
+  @override
+  String depositPolicyQuoteLine(Object rate, Object amount) {
+    return 'Đặt cọc khi ký hợp đồng ($rate% · $amount): không hoàn lại.';
+  }
+
+  @override
+  String get depositPaidBanner =>
+      'Đã xác nhận đặt cọc trực tuyến! Quản lý có thể điều phối đội bay.';
+
+  @override
+  String get downloadDepositReceipt => 'Tải biên nhận đặt cọc';
+
+  @override
+  String get depositReceiptNumberLabel => 'Mã giao dịch';
+
+  @override
+  String get depositMethodLabel => 'Phương thức';
+
+  @override
+  String get cancelPendingDepositOrder => 'Hủy giao dịch chờ';
+
+  @override
+  String get viewReceiptAction => 'Xem biên nhận';
+
+  @override
+  String get scheduleAwaitingCrewGuidance =>
+      'Đã hoàn tất đặt cọc. Bạn không cần thao tác thêm lúc này — Quản lý đang chọn Kỹ thuật viên & Drone đạt chuẩn để phân công lịch bay.';
+
+  @override
+  String get scheduleCrewAssignedGuidance =>
+      'Tổ bay đã được phân công. Bấm Mở kiểm tra ở từng đợt bên dưới để theo dõi tiến độ bay và xem báo cáo.';
 }
