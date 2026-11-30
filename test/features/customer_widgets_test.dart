@@ -62,11 +62,15 @@ class _StubNotificationsNotifier extends NotificationsNotifier {
   Future<List<AppNotification>> build() async => const <AppNotification>[];
 }
 
-Widget _wrapApp(Widget home, List<dynamic> overrides) {
+Widget _wrapApp(
+  Widget home,
+  List<dynamic> overrides, {
+  Locale locale = const Locale('en'),
+}) {
   return ProviderScope(
     overrides: overrides.cast(),
     child: MaterialApp(
-      locale: const Locale('en'),
+      locale: locale,
       supportedLocales: const [Locale('en'), Locale('vi')],
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       home: home,
@@ -267,6 +271,56 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('11,000,000 ₫'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Settlement shows the localized amount due from the API after a 25% deposit',
+    (tester) async {
+      final bundle = CustomerInspectionBundle(
+        inspection: const Inspection(
+          id: 'insp-1',
+          assetId: 'a-1',
+          assetName: 'Nhat Tan Bridge',
+          status: 'COMPLETED',
+          reportStatus: 'PUBLISHED',
+        ),
+        findings: const [],
+        reportVersions: const [
+          InspectionReportVersion(
+            id: 'ver-1',
+            versionNo: 1,
+            status: 'PUBLISHED',
+            createdAt: '2026-10-02T08:00:00Z',
+          ),
+        ],
+        paymentStatus: ReportPaymentStatus.fromJson({
+          'reportAccepted': true,
+          'paid': false,
+          'paymentStatus': 'PAYMENT_DUE',
+          'amount': 8000000,
+          'depositRate': 25,
+          'depositAmount': 2000000,
+          'balanceAmount': 6000000,
+          'depositStatus': 'PAID',
+        }),
+      );
+
+      await tester.pumpWidget(
+        _wrapApp(const InspectionDetailPage(inspectionId: 'insp-1'), [
+          inspectionBundleProvider('insp-1')
+              .overrideWith((ref) async => bundle),
+        ], locale: const Locale('vi')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(Tab, 'Thanh toán'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Số tiền cần thanh toán'), findsOneWidget);
+      expect(find.textContaining('70%'), findsNothing);
+      expect(find.text('8,000,000 ₫'), findsOneWidget);
+      expect(find.text('-2,000,000 ₫'), findsOneWidget);
+      expect(find.text('6,000,000 ₫'), findsOneWidget);
     },
   );
 
