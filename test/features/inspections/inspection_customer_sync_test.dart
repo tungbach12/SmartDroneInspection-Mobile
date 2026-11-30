@@ -284,14 +284,16 @@ void main() {
     ) async {
       final past = DateTime.now().subtract(const Duration(days: 1));
       final bundle = CustomerInspectionBundle(
-        inspection: Inspection(
-          id: 'insp-1',
-          assetId: 'a-1',
-          assetName: 'Nhat Tan Bridge',
-          status: 'COMPLETED',
-          reportStatus: 'PUBLISHED',
-          paymentStatus: 'PAYMENT_DUE',
-        ),
+        inspection: Inspection.fromJson({
+          'id': 'insp-1',
+          'assetId': 'a-1',
+          'assetName': 'Nhat Tan Bridge',
+          'status': 'COMPLETED',
+          'reportStatus': 'PUBLISHED',
+          'paymentStatus': 'PAYMENT_DUE',
+          'managerName': 'Tran Minh Quan Ly',
+          'serviceRequestId': 'req-1',
+        }),
         reportVersions: [
           const InspectionReportVersion(
             id: 'ver-1',
@@ -346,6 +348,11 @@ void main() {
       expect(find.byKey(const Key('verdict-expiry-banner')), findsOneWidget);
       expect(find.text('1 verdicts expired'), findsOneWidget);
       expect(find.byKey(const Key('inspection-chat-btn')), findsOneWidget);
+      expect(
+        find.byKey(const Key('inspection-order-chat-btn')),
+        findsOneWidget,
+      );
+      expect(find.text('Order Chat'), findsOneWidget);
 
       await tester.tap(find.text('Settlement'));
       await tester.pumpAndSettle();

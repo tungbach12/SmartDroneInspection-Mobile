@@ -74,7 +74,7 @@ String? resolveMobileNotificationRoute(String? targetPath) {
     final qMatch = RegExp(r'[?&]requestId=([^&#]+)').firstMatch(path);
     final reqId = qMatch?.group(1);
     if (reqId != null && reqId.isNotEmpty) {
-      return '/requests/$reqId';
+      return '/requests/${Uri.decodeComponent(reqId)}';
     }
     return '/requests';
   }

@@ -33,6 +33,7 @@ class Inspection {
     this.paymentStatus,
     this.paymentAmount,
     this.clarificationCount = 0,
+    this.serviceRequestId,
   });
 
   factory Inspection.fromJson(Map<String, dynamic> json) {
@@ -75,6 +76,7 @@ class Inspection {
       paymentStatus: json['paymentStatus'] as String?,
       paymentAmount: (json['paymentAmount'] as num?)?.toDouble(),
       clarificationCount: (json['clarificationCount'] as num?)?.toInt() ?? 0,
+      serviceRequestId: json['serviceRequestId'] as String?,
     );
   }
 
@@ -111,6 +113,7 @@ class Inspection {
   final String? paymentStatus;
   final double? paymentAmount;
   final int clarificationCount;
+  final String? serviceRequestId;
 
   bool get hasPublishedReport => reportStatus == 'PUBLISHED';
   bool get isPaid => (paymentStatus ?? '').toUpperCase() == 'PAID';
