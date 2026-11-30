@@ -276,7 +276,8 @@ class _InspectionsPageState extends ConsumerState<InspectionsPage> {
                                                   .onSurfaceVariant,
                                             ),
                                       ),
-                                    if (row.reportStatus != null)
+                                    if (row.hasPublishedReport &&
+                                        row.reportStatus != null)
                                       StatusPill(
                                         label:
                                             '${localizedReportStatus(l10n, row.reportStatus!)} ${row.reportVersionNo != null ? 'v${row.reportVersionNo}' : ''}'

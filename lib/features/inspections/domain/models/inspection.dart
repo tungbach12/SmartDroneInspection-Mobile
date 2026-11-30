@@ -333,6 +333,10 @@ class ReportPaymentStatus {
     this.paymentMethod,
     this.paymentReference,
     this.paymentDueAt,
+    this.depositRate,
+    this.depositAmount,
+    this.balanceAmount,
+    this.depositStatus,
   });
 
   factory ReportPaymentStatus.fromJson(Map<String, dynamic> json) {
@@ -349,6 +353,10 @@ class ReportPaymentStatus {
       paymentMethod: json['paymentMethod'] as String?,
       paymentReference: json['paymentReference'] as String?,
       paymentDueAt: json['paymentDueAt'] as String?,
+      depositRate: (json['depositRate'] as num?)?.toDouble(),
+      depositAmount: (json['depositAmount'] as num?)?.toDouble(),
+      balanceAmount: (json['balanceAmount'] as num?)?.toDouble(),
+      depositStatus: json['depositStatus'] as String?,
     );
   }
 
@@ -364,6 +372,12 @@ class ReportPaymentStatus {
   final String? paymentMethod;
   final String? paymentReference;
   final String? paymentDueAt;
+  final double? depositRate;
+  final double? depositAmount;
+  final double? balanceAmount;
+  final String? depositStatus;
+
+  bool get isDepositPaid => depositStatus?.toUpperCase() == 'PAID';
 
   bool get isPaymentDue => paymentStatus.toUpperCase() == 'PAYMENT_DUE';
 

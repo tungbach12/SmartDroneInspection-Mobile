@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -54,7 +56,23 @@ ApiFailure mapDioError(DioException e) => switch (e.type) {
   },
 };
 
-Map<String, String> _parseErrors(dynamic data) {
+dynamic _normalizeResponseData(dynamic data) {
+  if (data is List<int> && data.isNotEmpty) {
+    try {
+      final decoded = utf8.decode(data, allowMalformed: true).trim();
+      if (decoded.startsWith('{')) {
+        return jsonDecode(decoded);
+      }
+      return decoded;
+    } catch (_) {
+      return null;
+    }
+  }
+  return data;
+}
+
+Map<String, String> _parseErrors(dynamic rawData) {
+  final data = _normalizeResponseData(rawData);
   if (data is Map<String, dynamic> && data['errors'] is Map<String, dynamic>) {
     return (data['errors'] as Map<String, dynamic>).map(
       (key, value) =>
@@ -64,10 +82,14 @@ Map<String, String> _parseErrors(dynamic data) {
   return {'': _parseDetail(data) ?? 'Validation failed'};
 }
 
-String? _parseDetail(dynamic data) {
+String? _parseDetail(dynamic rawData) {
+  final data = _normalizeResponseData(rawData);
   if (data is Map<String, dynamic>) {
     final detail = data['detail'] ?? data['message'] ?? data['title'];
     return detail is String && detail.trim().isNotEmpty ? detail : null;
+  }
+  if (data is String && data.trim().isNotEmpty && !data.trimLeft().startsWith('<')) {
+    return data.trim();
   }
   return null;
 }

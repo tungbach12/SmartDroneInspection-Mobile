@@ -144,7 +144,10 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/requests/new',
         pageBuilder: (context, state) => _buildSmoothPage(
           state: state,
-          child: const CreateServiceRequestPage(),
+          child: CreateServiceRequestPage(
+            sourceInspectionId: state.uri.queryParameters['sourceInspectionId'],
+            initialAssetId: state.uri.queryParameters['assetId'],
+          ),
         ),
       ),
       GoRoute(
@@ -173,6 +176,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: InspectionDetailPage(
               inspectionId: state.pathParameters['inspectionId']!,
               initialTab: tab,
+              paymentReturnStatus: state.uri.queryParameters['payment'],
+              paymentReturnCode: state.uri.queryParameters['code'],
             ),
           );
         },
@@ -185,6 +190,8 @@ final routerProvider = Provider<GoRouter>((ref) {
             child: InspectionDetailPage(
               inspectionId: state.pathParameters['inspectionId']!,
               initialTab: 2,
+              paymentReturnStatus: state.uri.queryParameters['payment'],
+              paymentReturnCode: state.uri.queryParameters['code'],
             ),
           );
         },
@@ -193,7 +200,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/:inspectionId/settlement',
         redirect: (context, state) {
           final id = state.pathParameters['inspectionId']!;
-          return '/inspections/$id?tab=2';
+          final nextParams = Map<String, String>.from(state.uri.queryParameters);
+          nextParams['tab'] = '2';
+          return Uri(
+            path: '/inspections/$id',
+            queryParameters: nextParams,
+          ).toString();
         },
       ),
       StatefulShellRoute.indexedStack(

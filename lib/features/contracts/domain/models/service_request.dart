@@ -256,6 +256,7 @@ class CreateServiceRequestInput {
     required this.assetId,
     required this.requestedFrom,
     required this.requestType,
+    this.sourceInspectionId,
     this.description,
     this.requestedUntil,
     this.timezone = 'Asia/Ho_Chi_Minh',
@@ -267,6 +268,7 @@ class CreateServiceRequestInput {
   });
 
   final String assetId;
+  final String? sourceInspectionId;
   final String? description;
   final String requestedFrom;
   final String? requestedUntil;
@@ -280,6 +282,8 @@ class CreateServiceRequestInput {
 
   Map<String, dynamic> toJson() => {
     'assetId': assetId,
+    if (sourceInspectionId != null && sourceInspectionId!.isNotEmpty)
+      'sourceInspectionId': sourceInspectionId,
     if (description != null && description!.isNotEmpty)
       'description': description,
     'requestedFrom': requestedFrom,
