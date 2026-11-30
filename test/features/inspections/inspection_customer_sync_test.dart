@@ -348,7 +348,10 @@ void main() {
       expect(find.byKey(const Key('verdict-expiry-banner')), findsOneWidget);
       expect(find.text('1 verdicts expired'), findsOneWidget);
       expect(find.byKey(const Key('inspection-chat-btn')), findsOneWidget);
-      expect(find.byKey(const Key('inspection-order-chat-btn')), findsOneWidget);
+      expect(
+        find.byKey(const Key('inspection-order-chat-btn')),
+        findsOneWidget,
+      );
       expect(find.text('Order Chat'), findsOneWidget);
 
       await tester.tap(find.text('Settlement'));

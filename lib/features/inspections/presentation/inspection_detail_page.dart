@@ -741,10 +741,7 @@ class _TrackingTab extends StatelessWidget {
                           ),
                         ),
                       ),
-                      icon: const Icon(
-                        Icons.support_agent_outlined,
-                        size: 18,
-                      ),
+                      icon: const Icon(Icons.support_agent_outlined, size: 18),
                       label: Text(l10n.orderChatTitle),
                     ),
                   ],
