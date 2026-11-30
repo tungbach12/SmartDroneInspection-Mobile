@@ -129,7 +129,9 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
       case ApiSuccess(:final data):
         if (data.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Report PDF is empty or unavailable.')),
+            const SnackBar(
+              content: Text('Report PDF is empty or unavailable.'),
+            ),
           );
           return;
         }
@@ -172,7 +174,9 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
       case ApiSuccess(:final data):
         if (data.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Payment document PDF is empty or unavailable.')),
+            const SnackBar(
+              content: Text('Payment document PDF is empty or unavailable.'),
+            ),
           );
           return;
         }
@@ -397,7 +401,9 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
         if (uri == null || data.checkoutUrl.trim().isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('VNPay checkout link is invalid. Please try again.'),
+              content: Text(
+                'VNPay checkout link is invalid. Please try again.',
+              ),
             ),
           );
           return;
@@ -1405,7 +1411,9 @@ class _SettlementTab extends StatelessWidget {
                                         'sourceInspectionId':
                                             bundle.inspection.id,
                                         if (bundle.inspection.assetId != null &&
-                                            bundle.inspection.assetId!
+                                            bundle
+                                                .inspection
+                                                .assetId!
                                                 .isNotEmpty)
                                           'assetId': bundle.inspection.assetId!,
                                       };
@@ -1432,9 +1440,9 @@ class _SettlementTab extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.errorContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .errorContainer,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -1443,9 +1451,9 @@ class _SettlementTab extends StatelessWidget {
                                   : 'The previous online payment session was cancelled or did not complete. Please select a payment method below to retry.',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onErrorContainer,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onErrorContainer,
                                   ),
                             ),
                           ),
@@ -1454,18 +1462,18 @@ class _SettlementTab extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.primaryContainer,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primaryContainer,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               'Confirming payment with gateway… Pull to refresh if status has not updated yet.',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onPrimaryContainer,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onPrimaryContainer,
                                   ),
                             ),
                           ),

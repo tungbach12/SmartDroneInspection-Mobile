@@ -205,7 +205,9 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/:inspectionId/settlement',
         redirect: (context, state) {
           final id = state.pathParameters['inspectionId']!;
-          final nextParams = Map<String, String>.from(state.uri.queryParameters);
+          final nextParams = Map<String, String>.from(
+            state.uri.queryParameters,
+          );
           nextParams['tab'] = '2';
           return Uri(
             path: '/inspections/$id',
