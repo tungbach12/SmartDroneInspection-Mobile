@@ -88,7 +88,9 @@ String? _parseDetail(dynamic rawData) {
     final detail = data['detail'] ?? data['message'] ?? data['title'];
     return detail is String && detail.trim().isNotEmpty ? detail : null;
   }
-  if (data is String && data.trim().isNotEmpty && !data.trimLeft().startsWith('<')) {
+  if (data is String &&
+      data.trim().isNotEmpty &&
+      !data.trimLeft().startsWith('<')) {
     return data.trim();
   }
   return null;

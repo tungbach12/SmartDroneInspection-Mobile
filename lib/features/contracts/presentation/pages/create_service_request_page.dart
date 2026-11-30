@@ -99,8 +99,9 @@ class _CreateServiceRequestPageState
             requestedUntil: _isoDate(effectiveDate),
             windowStart: _windowStart,
             windowEnd: _windowEnd,
-            requestType:
-                widget.sourceInspectionId != null ? 'ONE_TIME' : _requestType,
+            requestType: widget.sourceInspectionId != null
+                ? 'ONE_TIME'
+                : _requestType,
             recurrenceUnit:
                 widget.sourceInspectionId == null && _requestType == 'RECURRING'
                 ? 'MONTH'
@@ -109,8 +110,7 @@ class _CreateServiceRequestPageState
                 widget.sourceInspectionId == null && _requestType == 'RECURRING'
                 ? _recurrenceMonths
                 : null,
-            occurrenceCount:
-                widget.sourceInspectionId != null ? null : count,
+            occurrenceCount: widget.sourceInspectionId != null ? null : count,
           ),
         );
     if (!mounted) return;

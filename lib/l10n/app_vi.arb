@@ -323,5 +323,20 @@
   "ratingCommentHint": "Nhận xét (không bắt buộc)",
   "submitRatingAction": "Gửi đánh giá",
   "savingLabel": "Đang lưu…",
-  "ratingSavedMessage": "Đã lưu đánh giá."
+  "ratingSavedMessage": "Đã lưu đánh giá.",
+  "depositSectionTitle": "Đặt cọc hợp đồng ({rate}%)",
+  "@depositSectionTitle": {"placeholders": {"rate": {}}},
+  "depositRequiredStatus": "Chờ đặt cọc",
+  "depositPaidStatus": "Đã đặt cọc",
+  "depositNonRefundableNotice": "Khoản cọc trực tuyến không hoàn lại sau khi ký hợp đồng qua Sepay VietQR hoặc VNPay để mở khóa điều phối đội bay.",
+  "depositPolicyQuoteLine": "Đặt cọc khi ký hợp đồng ({rate}% · {amount}): không hoàn lại.",
+  "@depositPolicyQuoteLine": {"placeholders": {"rate": {}, "amount": {}}},
+  "depositPaidBanner": "Đã xác nhận đặt cọc trực tuyến! Quản lý có thể điều phối đội bay.",
+  "downloadDepositReceipt": "Tải biên nhận đặt cọc",
+  "depositReceiptNumberLabel": "Mã giao dịch",
+  "depositMethodLabel": "Phương thức",
+  "cancelPendingDepositOrder": "Hủy giao dịch chờ",
+  "viewReceiptAction": "Xem biên nhận",
+  "scheduleAwaitingCrewGuidance": "Đã hoàn tất đặt cọc. Bạn không cần thao tác thêm lúc này — Quản lý đang chọn Kỹ thuật viên & Drone đạt chuẩn để phân công lịch bay.",
+  "scheduleCrewAssignedGuidance": "Tổ bay đã được phân công. Bấm Mở kiểm tra ở từng đợt bên dưới để theo dõi tiến độ bay và xem báo cáo."
 }

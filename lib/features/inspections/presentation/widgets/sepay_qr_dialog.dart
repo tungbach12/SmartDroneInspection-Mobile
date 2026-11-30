@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
-import 'package:smart_drone_inspection/core/network/api_error_formatter.dart';
+import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';

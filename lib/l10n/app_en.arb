@@ -323,5 +323,20 @@
   "ratingCommentHint": "Comment (optional)",
   "submitRatingAction": "Submit rating",
   "savingLabel": "Saving…",
-  "ratingSavedMessage": "Rating saved."
+  "ratingSavedMessage": "Rating saved.",
+  "depositSectionTitle": "Contract deposit ({rate}%)",
+  "@depositSectionTitle": {"placeholders": {"rate": {}}},
+  "depositRequiredStatus": "Deposit required",
+  "depositPaidStatus": "Deposit paid",
+  "depositNonRefundableNotice": "Non-refundable online upfront deposit required after contract signing via Sepay VietQR or VNPay to unlock crew dispatch.",
+  "depositPolicyQuoteLine": "Contract deposit ({rate}% · {amount}): non-refundable after contract signing.",
+  "@depositPolicyQuoteLine": {"placeholders": {"rate": {}, "amount": {}}},
+  "depositPaidBanner": "Online contract deposit confirmed! Crew dispatch is now unlocked.",
+  "downloadDepositReceipt": "Download deposit receipt",
+  "depositReceiptNumberLabel": "Payment reference",
+  "depositMethodLabel": "Method",
+  "cancelPendingDepositOrder": "Cancel pending order",
+  "viewReceiptAction": "View receipt",
+  "scheduleAwaitingCrewGuidance": "Deposit verified. No action is required right now — the Manager is assigning a qualified Inspector and drone to your schedule.",
+  "scheduleCrewAssignedGuidance": "Crew assigned. Open any assigned occurrence below to track flight progress and review deliverables."
 }

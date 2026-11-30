@@ -977,4 +977,51 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ratingSavedMessage => 'Rating saved.';
+
+  @override
+  String depositSectionTitle(Object rate) {
+    return 'Contract deposit ($rate%)';
+  }
+
+  @override
+  String get depositRequiredStatus => 'Deposit required';
+
+  @override
+  String get depositPaidStatus => 'Deposit paid';
+
+  @override
+  String get depositNonRefundableNotice =>
+      'Non-refundable online upfront deposit required after contract signing via Sepay VietQR or VNPay to unlock crew dispatch.';
+
+  @override
+  String depositPolicyQuoteLine(Object rate, Object amount) {
+    return 'Contract deposit ($rate% · $amount): non-refundable after contract signing.';
+  }
+
+  @override
+  String get depositPaidBanner =>
+      'Online contract deposit confirmed! Crew dispatch is now unlocked.';
+
+  @override
+  String get downloadDepositReceipt => 'Download deposit receipt';
+
+  @override
+  String get depositReceiptNumberLabel => 'Payment reference';
+
+  @override
+  String get depositMethodLabel => 'Method';
+
+  @override
+  String get cancelPendingDepositOrder => 'Cancel pending order';
+
+  @override
+  String get viewReceiptAction => 'View receipt';
+
+  @override
+  String get scheduleAwaitingCrewGuidance =>
+      'Deposit verified. No action is required right now — the Manager is assigning a qualified Inspector and drone to your schedule.';
+
+  @override
+  String get scheduleCrewAssignedGuidance =>
+      'Crew assigned. Open any assigned occurrence below to track flight progress and review deliverables.';
 }

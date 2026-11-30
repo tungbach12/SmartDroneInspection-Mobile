@@ -44,6 +44,14 @@ final serviceRequestLeadDaysProvider = FutureProvider<int>((ref) async {
   };
 });
 
+final contractDepositRateProvider = FutureProvider<double>((ref) async {
+  final res = await ref.read(contractRepositoryProvider).getDepositRatePolicy();
+  return switch (res) {
+    ApiSuccess(:final data) => data,
+    ApiError() => 30.0,
+  };
+});
+
 final serviceRequestsProvider =
     AsyncNotifierProvider<ServiceRequestsNotifier, List<ServiceRequest>>(
       ServiceRequestsNotifier.new,

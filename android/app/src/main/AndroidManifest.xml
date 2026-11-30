@@ -31,6 +31,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="smartdrone" android:host="auth" />
                 <data android:scheme="smartdrone" android:host="inspections" />
+                <data android:scheme="smartdrone" android:host="contracts" />
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

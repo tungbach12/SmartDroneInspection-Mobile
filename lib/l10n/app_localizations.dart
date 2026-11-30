@@ -1891,6 +1891,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Rating saved.'**
   String get ratingSavedMessage;
+
+  /// No description provided for @depositSectionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contract deposit ({rate}%)'**
+  String depositSectionTitle(Object rate);
+
+  /// No description provided for @depositRequiredStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit required'**
+  String get depositRequiredStatus;
+
+  /// No description provided for @depositPaidStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit paid'**
+  String get depositPaidStatus;
+
+  /// No description provided for @depositNonRefundableNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Non-refundable online upfront deposit required after contract signing via Sepay VietQR or VNPay to unlock crew dispatch.'**
+  String get depositNonRefundableNotice;
+
+  /// No description provided for @depositPolicyQuoteLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Contract deposit ({rate}% · {amount}): non-refundable after contract signing.'**
+  String depositPolicyQuoteLine(Object rate, Object amount);
+
+  /// No description provided for @depositPaidBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Online contract deposit confirmed! Crew dispatch is now unlocked.'**
+  String get depositPaidBanner;
+
+  /// No description provided for @downloadDepositReceipt.
+  ///
+  /// In en, this message translates to:
+  /// **'Download deposit receipt'**
+  String get downloadDepositReceipt;
+
+  /// No description provided for @depositReceiptNumberLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment reference'**
+  String get depositReceiptNumberLabel;
+
+  /// No description provided for @depositMethodLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Method'**
+  String get depositMethodLabel;
+
+  /// No description provided for @cancelPendingDepositOrder.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel pending order'**
+  String get cancelPendingDepositOrder;
+
+  /// No description provided for @viewReceiptAction.
+  ///
+  /// In en, this message translates to:
+  /// **'View receipt'**
+  String get viewReceiptAction;
+
+  /// No description provided for @scheduleAwaitingCrewGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit verified. No action is required right now — the Manager is assigning a qualified Inspector and drone to your schedule.'**
+  String get scheduleAwaitingCrewGuidance;
+
+  /// No description provided for @scheduleCrewAssignedGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Crew assigned. Open any assigned occurrence below to track flight progress and review deliverables.'**
+  String get scheduleCrewAssignedGuidance;
 }
 
 class _AppLocalizationsDelegate

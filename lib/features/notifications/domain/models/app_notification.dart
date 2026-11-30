@@ -70,6 +70,13 @@ String? resolveMobileNotificationRoute(String? targetPath) {
     if (id != null) return '/assets/$id';
   }
   if (path.contains('/assets')) return '/assets';
-  if (path.contains('/contracts')) return '/requests';
+  if (path.contains('/contracts')) {
+    final qMatch = RegExp(r'[?&]requestId=([^&#]+)').firstMatch(path);
+    final reqId = qMatch?.group(1);
+    if (reqId != null && reqId.isNotEmpty) {
+      return '/requests/$reqId';
+    }
+    return '/requests';
+  }
   return null;
 }

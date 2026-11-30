@@ -12,8 +12,10 @@ import 'package:smart_drone_inspection/features/auth/presentation/providers/sess
 import 'package:smart_drone_inspection/features/contracts/data/contract_repository.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/providers/contract_providers.dart';
+import 'package:smart_drone_inspection/features/inspections/presentation/widgets/sepay_qr_dialog.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class ServiceRequestDetailPage extends ConsumerStatefulWidget {
   const ServiceRequestDetailPage({super.key, required this.requestId});
@@ -103,6 +105,168 @@ class _ServiceRequestDetailPageState
     }
   }
 
+  Future<void> _payDepositWithSepay(ServiceRequest request) async {
+    setState(() => _busy = true);
+    final repo = ref.read(contractRepositoryProvider);
+    final res = await repo.createDepositSepayLink(request.id);
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    switch (res) {
+      case ApiSuccess(:final data):
+        ref.invalidate(serviceRequestDetailProvider(widget.requestId));
+        await showDialog<bool>(
+          context: context,
+          builder: (_) => SepayQrDialog(
+            details: data,
+            checkPaymentStatus: () =>
+                repo.checkDepositPaymentStatus(request.id),
+            onMockPay: () => repo.mockConfirmDepositSepayPayment(request.id),
+            onSettled: () {
+              if (!mounted) return;
+              ref.invalidate(serviceRequestDetailProvider(widget.requestId));
+              ref.read(serviceRequestsProvider.notifier).refresh();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(context.l10n.depositPaidBanner)),
+              );
+            },
+          ),
+        );
+        if (mounted) {
+          ref.invalidate(serviceRequestDetailProvider(widget.requestId));
+          ref.read(serviceRequestsProvider.notifier).refresh();
+        }
+      case ApiError(:final failure):
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(describeApiFailure(context, failure))),
+        );
+    }
+  }
+
+  Future<void> _payDepositWithVnpay(ServiceRequest request) async {
+    setState(() => _busy = true);
+    final res = await ref
+        .read(contractRepositoryProvider)
+        .createDepositVnpayUrl(request.id);
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    switch (res) {
+      case ApiSuccess(:final data):
+        final uri = Uri.tryParse(data.checkoutUrl);
+        if (uri != null) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+        ref.invalidate(serviceRequestDetailProvider(widget.requestId));
+      case ApiError(:final failure):
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(describeApiFailure(context, failure))),
+        );
+    }
+  }
+
+  Future<void> _cancelPendingDeposit(ServiceRequest request) async {
+    setState(() => _busy = true);
+    final res = await ref
+        .read(contractRepositoryProvider)
+        .cancelUnpaidDepositOrder(request.id);
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    switch (res) {
+      case ApiSuccess():
+        ref.invalidate(serviceRequestDetailProvider(widget.requestId));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.paymentOrderCleared)),
+        );
+      case ApiError(:final failure):
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(describeApiFailure(context, failure))),
+        );
+    }
+  }
+
+  bool _isImageReceipt(ServiceRequest request) {
+    final ct = (request.depositReceiptContentType ?? '').toLowerCase();
+    if (ct.startsWith('image/')) return true;
+    final name = (request.depositReceiptFileName ?? '').toLowerCase();
+    return name.endsWith('.png') ||
+        name.endsWith('.jpg') ||
+        name.endsWith('.jpeg') ||
+        name.endsWith('.webp');
+  }
+
+  Future<void> _previewDepositReceipt(ServiceRequest request) async {
+    setState(() => _busy = true);
+    final res = await ref
+        .read(contractRepositoryProvider)
+        .downloadDepositReceiptBytes(request.id);
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    switch (res) {
+      case ApiSuccess(:final data):
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: Text(
+              request.depositReceiptFileName ?? context.l10n.viewReceiptAction,
+            ),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 420),
+              child: InteractiveViewer(
+                child: Image.memory(data, fit: BoxFit.contain),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: Text(
+                  MaterialLocalizations.of(dialogContext).closeButtonLabel,
+                ),
+              ),
+            ],
+          ),
+        );
+      case ApiError(:final failure):
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(describeApiFailure(context, failure))),
+        );
+    }
+  }
+
+  Future<void> _downloadDepositReceipt(ServiceRequest request) async {
+    setState(() => _busy = true);
+    final res = await ref
+        .read(contractRepositoryProvider)
+        .downloadDepositReceiptBytes(request.id);
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    switch (res) {
+      case ApiSuccess(:final data):
+        final shortId = request.id.length > 8
+            ? request.id.substring(0, 8)
+            : request.id;
+        final fileName =
+            request.depositReceiptFileName ??
+            'contract-deposit-receipt-$shortId.pdf';
+        final saved = await FilePicker.saveFile(
+          dialogTitle: fileName,
+          fileName: fileName,
+          bytes: data,
+        );
+        if (!mounted || saved == null) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.documentSavedTo(fileName))),
+        );
+      case ApiError(:final failure):
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(describeApiFailure(context, failure))),
+        );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -110,6 +274,8 @@ class _ServiceRequestDetailPageState
     final assets = ref.watch(assetListProvider).value ?? const <Asset>[];
     final assetById = {for (final a in assets) a.id: a};
     final currentUserId = ref.watch(authNotifierProvider).value?.user?.id;
+    final policyDepositRate =
+        ref.watch(contractDepositRateProvider).value ?? 30.0;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.requestDetailsTitle)),
@@ -220,6 +386,30 @@ class _ServiceRequestDetailPageState
                             ],
                           ),
                           if (effectiveStatus == 'QUOTED') ...[
+                            const SizedBox(height: 8),
+                            Builder(
+                              builder: (context) {
+                                final rate = req.resolveDepositRate(
+                                  fallbackRate: policyDepositRate,
+                                );
+                                final previewDeposit = req.computeDepositAmount(
+                                  fallbackRate: policyDepositRate,
+                                );
+                                if (rate <= 0 || previewDeposit <= 0) {
+                                  return const SizedBox.shrink();
+                                }
+                                final rateStr = rate == rate.roundToDouble()
+                                    ? rate.toInt().toString()
+                                    : rate.toStringAsFixed(2);
+                                return Text(
+                                  l10n.depositPolicyQuoteLine(
+                                    rateStr,
+                                    formatVnd(previewDeposit),
+                                  ),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                );
+                              },
+                            ),
                             const SizedBox(height: 14),
                             SizedBox(
                               width: double.infinity,
@@ -323,6 +513,23 @@ class _ServiceRequestDetailPageState
                   ),
                 ),
 
+                if (req.contractFileName != null &&
+                    req.contractFileName!.isNotEmpty &&
+                    req.depositStatus != null) ...[
+                  const SizedBox(height: 12),
+                  _ContractDepositMobileCard(
+                    request: req,
+                    busy: _busy,
+                    onPaySepay: () => _payDepositWithSepay(req),
+                    onPayVnpay: () => _payDepositWithVnpay(req),
+                    onCancelOrder: () => _cancelPendingDeposit(req),
+                    onPreviewReceipt: _isImageReceipt(req)
+                        ? () => _previewDepositReceipt(req)
+                        : null,
+                    onDownloadReceipt: () => _downloadDepositReceipt(req),
+                  ),
+                ],
+
                 if (req.occurrences.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Card(
@@ -335,6 +542,13 @@ class _ServiceRequestDetailPageState
                             l10n.occurrencesTitle,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            req.occurrences.any((o) => o.inspectionId != null)
+                                ? l10n.scheduleCrewAssignedGuidance
+                                : l10n.scheduleAwaitingCrewGuidance,
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                           const SizedBox(height: 8),
                           for (final occ in req.occurrences)
@@ -406,6 +620,156 @@ class _RequestStageStrip extends StatelessWidget {
                 : null,
           ),
       ],
+    );
+  }
+}
+
+class _ContractDepositMobileCard extends StatelessWidget {
+  const _ContractDepositMobileCard({
+    required this.request,
+    required this.busy,
+    required this.onPaySepay,
+    required this.onPayVnpay,
+    required this.onCancelOrder,
+    required this.onPreviewReceipt,
+    required this.onDownloadReceipt,
+  });
+
+  final ServiceRequest request;
+  final bool busy;
+  final VoidCallback onPaySepay;
+  final VoidCallback onPayVnpay;
+  final VoidCallback onCancelOrder;
+  final VoidCallback? onPreviewReceipt;
+  final VoidCallback onDownloadReceipt;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final isPaid = request.depositStatus == 'PAID';
+    final rate = request.resolveDepositRate();
+    final rateLabel = rate == rate.roundToDouble()
+        ? rate.toInt().toString()
+        : rate.toStringAsFixed(2);
+    final depositAmount = request.computeDepositAmount();
+    final method = (request.depositMethod ?? '').toUpperCase();
+    final methodText = switch (method) {
+      'SEPAY' => 'Sepay (VietQR)',
+      'VNPAY' => 'VNPay',
+      _ => request.depositMethod ?? '—',
+    };
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.depositSectionTitle(rateLabel),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                StatusPill(
+                  label: isPaid
+                      ? l10n.depositPaidStatus
+                      : l10n.depositRequiredStatus,
+                  tone: isPaid ? StatusTone.success : StatusTone.warning,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              formatVnd(depositAmount),
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: Theme.of(context).colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 8),
+            if (isPaid) ...[
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.green.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  l10n.depositPaidBanner,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+              Text('${l10n.depositMethodLabel}: $methodText'),
+              if (request.depositReference != null &&
+                  request.depositReference!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${l10n.depositReceiptNumberLabel}: ${request.depositReference}',
+                  ),
+                ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (onPreviewReceipt != null)
+                    OutlinedButton.icon(
+                      key: const Key('preview-deposit-receipt-btn'),
+                      onPressed: busy ? null : onPreviewReceipt,
+                      icon: const Icon(Icons.visibility_outlined),
+                      label: Text(l10n.viewReceiptAction),
+                    ),
+                  OutlinedButton.icon(
+                    key: const Key('download-deposit-receipt-btn'),
+                    onPressed: busy ? null : onDownloadReceipt,
+                    icon: const Icon(Icons.receipt_long_rounded),
+                    label: Text(l10n.downloadDepositReceipt),
+                  ),
+                ],
+              ),
+            ] else ...[
+              Text(
+                l10n.depositNonRefundableNotice,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const Key('deposit-pay-sepay-btn'),
+                  onPressed: busy ? null : onPaySepay,
+                  icon: const Icon(Icons.qr_code_2_rounded),
+                  label: Text(l10n.payWithSepay),
+                ),
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('deposit-pay-vnpay-btn'),
+                  onPressed: busy ? null : onPayVnpay,
+                  icon: const Icon(Icons.payment_rounded),
+                  label: Text(l10n.payWithVnpay),
+                ),
+              ),
+              if (request.depositOrderCode != null) ...[
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: busy ? null : onCancelOrder,
+                  child: Text(l10n.cancelPendingDepositOrder),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
