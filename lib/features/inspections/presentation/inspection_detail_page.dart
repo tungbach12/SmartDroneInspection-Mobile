@@ -981,9 +981,15 @@ class _OfficialReportTab extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _VerdictExpiryBanner(
-            verifications: bundle.reinspectionVerifications,
-          ),
+          if (!summarizeVerdictExpiry(bundle.reinspectionVerifications).isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _VerdictExpiryBanner(
+                summary: summarizeVerdictExpiry(
+                  bundle.reinspectionVerifications,
+                ),
+              ),
+            ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
