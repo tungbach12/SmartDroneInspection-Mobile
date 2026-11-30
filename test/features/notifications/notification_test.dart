@@ -21,9 +21,41 @@ void main() {
         '/inspections/insp-42',
       );
       expect(
+        resolveMobileNotificationRoute('/client/inspections/insp-42/report'),
+        '/inspections/insp-42?tab=1',
+      );
+      expect(
+        resolveMobileNotificationRoute(
+          '/client/inspections/insp-42/settlement',
+        ),
+        '/inspections/insp-42?tab=2',
+      );
+      expect(
+        resolveMobileNotificationRoute('/client/inspections/insp-42/chat'),
+        '/inspections/insp-42/chat',
+      );
+      expect(
         resolveMobileNotificationRoute('/client/reports/insp-42'),
         '/inspections/insp-42?tab=1',
       );
+      expect(
+        resolveMobileNotificationRoute('/client/messages?requestId=req-9'),
+        '/requests/req-9/chat',
+      );
+      expect(
+        resolveMobileNotificationRoute(
+          '/client/messages?inspectionId=insp-11',
+        ),
+        '/inspections/insp-11/chat',
+      );
+      expect(
+        resolveMobileNotificationRoute('/client/finance-history'),
+        '/finance-history',
+      );
+      expect(resolveMobileNotificationRoute('/client/dashboard'), '/home');
+      expect(resolveMobileNotificationRoute('https://evil.com'), isNull);
+      expect(resolveMobileNotificationRoute('//evil.com/x'), isNull);
+      expect(resolveMobileNotificationRoute('javascript:alert(1)'), isNull);
       expect(
         resolveMobileNotificationRoute('/client/assets/asset-7'),
         '/assets/asset-7',
@@ -97,6 +129,28 @@ void main() {
             );
             return;
           }
+          if (options.method == 'PATCH' &&
+              options.path == '/notifications/read-all') {
+            handler.reject(
+              DioException(
+                requestOptions: options,
+                type: DioExceptionType.badResponse,
+                response: Response(requestOptions: options, statusCode: 405),
+              ),
+            );
+            return;
+          }
+          if (options.method == 'PUT' &&
+              options.path == '/notifications/read-all') {
+            handler.resolve(
+              Response(
+                requestOptions: options,
+                statusCode: 200,
+                data: {'markedRead': 3},
+              ),
+            );
+            return;
+          }
           handler.reject(DioException(requestOptions: options));
         },
       ),
@@ -110,10 +164,16 @@ void main() {
 
     final markRes = await repo.markAsRead('n-1');
     expect((markRes as ApiSuccess<AppNotification>).data.read, isTrue);
+
+    final markAllRes = await repo.markAllAsRead();
+    expect(markAllRes, isA<ApiSuccess<void>>());
+
     expect(methods, [
       'GET /notifications',
       'PATCH /notifications/n-1/read',
       'PUT /notifications/n-1/read',
+      'PATCH /notifications/read-all',
+      'PUT /notifications/read-all',
     ]);
   });
 }

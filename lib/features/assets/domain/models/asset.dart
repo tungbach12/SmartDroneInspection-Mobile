@@ -166,6 +166,7 @@ class UpdateAssetInput {
     this.longitude,
     this.structureHeightMeters,
     this.footprintAreaSquareMeters,
+    this.clearCoordinates = false,
   });
 
   final String? name;
@@ -175,6 +176,7 @@ class UpdateAssetInput {
   final double? longitude;
   final double? structureHeightMeters;
   final double? footprintAreaSquareMeters;
+  final bool clearCoordinates;
 
   Map<String, dynamic> toJson() => {
     if (name != null) 'name': name,
@@ -182,9 +184,26 @@ class UpdateAssetInput {
     if (locationText != null) 'locationText': locationText,
     if (latitude != null) 'latitude': latitude,
     if (longitude != null) 'longitude': longitude,
+    if (clearCoordinates) 'clearCoordinates': true,
     if (structureHeightMeters != null)
       'structureHeightMeters': structureHeightMeters,
     if (footprintAreaSquareMeters != null)
       'footprintAreaSquareMeters': footprintAreaSquareMeters,
   };
+}
+
+class AssetPageResult {
+  const AssetPageResult({
+    required this.items,
+    required this.page,
+    required this.totalPages,
+    required this.total,
+  });
+
+  final List<Asset> items;
+  final int page;
+  final int totalPages;
+  final int total;
+
+  bool get hasMore => page < totalPages;
 }

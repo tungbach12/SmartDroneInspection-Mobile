@@ -17,6 +17,18 @@ class AssetRepository {
     int pageSize = 50,
     String? search,
   }) async {
+    final res = await listPaged(page: page, pageSize: pageSize, search: search);
+    return switch (res) {
+      ApiSuccess(:final data) => ApiResult.success(data.items),
+      ApiError(:final failure) => ApiResult.failure(failure),
+    };
+  }
+
+  Future<ApiResult<AssetPageResult>> listPaged({
+    int page = 1,
+    int pageSize = 20,
+    String? search,
+  }) async {
     try {
       final response = await _dio.get<dynamic>(
         '/assets',
@@ -28,17 +40,31 @@ class AssetRepository {
       );
       final data = response.data;
       final List<dynamic> rawItems;
+      var currentPage = page;
+      var totalPages = 1;
+      var total = 0;
       if (data is Map && data['items'] is List) {
         rawItems = data['items'] as List<dynamic>;
+        currentPage = (data['page'] as num?)?.toInt() ?? page;
+        total = (data['total'] as num?)?.toInt() ?? rawItems.length;
+        totalPages = (data['totalPages'] as num?)?.toInt() ?? 1;
       } else if (data is List) {
         rawItems = data;
+        total = rawItems.length;
       } else {
         rawItems = const <dynamic>[];
       }
       final items = rawItems
           .map((e) => Asset.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
-      return ApiResult.success(items);
+      return ApiResult.success(
+        AssetPageResult(
+          items: items,
+          page: currentPage,
+          totalPages: totalPages < 1 ? 1 : totalPages,
+          total: total,
+        ),
+      );
     } on DioException catch (e) {
       return ApiResult.failure(mapDioError(e));
     }

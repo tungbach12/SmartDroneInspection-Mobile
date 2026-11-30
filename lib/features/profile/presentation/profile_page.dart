@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
 import 'package:smart_drone_inspection/core/localization/locale_provider.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
@@ -19,6 +20,99 @@ class ProfilePage extends ConsumerStatefulWidget {
 
 class _ProfilePageState extends ConsumerState<ProfilePage> {
   bool _busy = false;
+
+  Future<void> _showEditProfileDialog(
+    String currentName,
+    String? currentPhone,
+    String? currentAvatar,
+  ) async {
+    final l10n = context.l10n;
+    final formKey = GlobalKey<FormState>();
+    final nameCtrl = TextEditingController(text: currentName);
+    final phoneCtrl = TextEditingController(text: currentPhone ?? '');
+    final avatarCtrl = TextEditingController(text: currentAvatar ?? '');
+
+    final submitted = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.editProfileAction),
+        content: Form(
+          key: formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: nameCtrl,
+                  decoration: InputDecoration(labelText: l10n.fullName),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? l10n.required : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: phoneCtrl,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: l10n.phoneNumberOptional,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: avatarCtrl,
+                  decoration: InputDecoration(
+                    labelText: l10n.avatarUrlOptional,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () {
+              if (formKey.currentState!.validate()) {
+                Navigator.pop(ctx, true);
+              }
+            },
+            child: Text(l10n.save),
+          ),
+        ],
+      ),
+    );
+
+    final nextName = nameCtrl.text;
+    final nextPhone = phoneCtrl.text;
+    final nextAvatar = avatarCtrl.text;
+    nameCtrl.dispose();
+    phoneCtrl.dispose();
+    avatarCtrl.dispose();
+
+    if (submitted != true || !mounted) return;
+    setState(() => _busy = true);
+    final res = await ref
+        .read(authNotifierProvider.notifier)
+        .updateProfile(
+          fullName: nextName,
+          phoneNumber: nextPhone,
+          avatarUrl: nextAvatar,
+        );
+    if (!mounted) return;
+    setState(() => _busy = false);
+    switch (res) {
+      case ApiSuccess():
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(l10n.profileSavedSuccess)),
+        );
+      case ApiError(:final failure):
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(describeAuthFailure(context, failure))),
+        );
+    }
+  }
 
   Future<void> _showChangePasswordDialog() async {
     final l10n = context.l10n;
@@ -237,6 +331,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                   ],
                                 ),
                               ),
+                              IconButton(
+                                key: const Key('edit-profile-btn'),
+                                tooltip: l10n.editProfileAction,
+                                onPressed: _busy
+                                    ? null
+                                    : () => _showEditProfileDialog(
+                                        user.fullName,
+                                        user.phoneNumber,
+                                        user.avatarUrl,
+                                      ),
+                                icon: const Icon(Icons.edit_outlined),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 14),
@@ -370,6 +476,18 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                     ),
+                    ListTile(
+                      key: const Key('profile-finance-history-tile'),
+                      leading: const LeadingGlyphBadge(
+                        icon: Icons.receipt_long_rounded,
+                        tone: StatusTone.primary,
+                        size: 36,
+                      ),
+                      title: Text(l10n.financeHistoryTitle),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => context.push('/finance-history'),
+                    ),
+                    const Divider(),
                     ListTile(
                       leading: const LeadingGlyphBadge(
                         icon: Icons.lock_reset_rounded,

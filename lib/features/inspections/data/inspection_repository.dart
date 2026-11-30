@@ -361,6 +361,26 @@ class InspectionRepository {
     }
   }
 
+  Future<ApiResult<List<InspectionChatThread>>> listInspectionChatThreads() async {
+    try {
+      final response = await _dio.get<dynamic>('/inspections/messages/threads');
+      final list = response.data is List
+          ? response.data as List<dynamic>
+          : const <dynamic>[];
+      return ApiResult.success(
+        list
+            .map(
+              (e) => InspectionChatThread.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            )
+            .toList(),
+      );
+    } on DioException catch (error) {
+      return ApiResult.failure(mapDioError(error));
+    }
+  }
+
   Future<ApiResult<InspectionChatThread>> getInspectionChat(
     String inspectionId,
   ) async {

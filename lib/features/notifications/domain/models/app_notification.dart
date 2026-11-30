@@ -40,43 +40,104 @@ class AppNotification {
   final bool read;
 }
 
-/// Translates web notification `targetPath` values (e.g. `/client/inspections/abc`)
-/// into Customer mobile GoRouter locations.
+class NotificationPage {
+  const NotificationPage({
+    required this.items,
+    required this.page,
+    required this.totalPages,
+    required this.total,
+  });
+
+  final List<AppNotification> items;
+  final int page;
+  final int totalPages;
+  final int total;
+
+  bool get hasMore => page < totalPages;
+}
+
+/// Translates web notification `targetPath` values (e.g. `/client/inspections/abc/settlement`)
+/// into Customer mobile GoRouter locations while rejecting unsafe external URLs.
 String? resolveMobileNotificationRoute(String? targetPath) {
   if (targetPath == null || targetPath.trim().isEmpty) return null;
   final path = targetPath.trim();
-  final reqMatch = RegExp(r'/requests/([^/?#]+)').firstMatch(path);
+  if (!path.startsWith('/') ||
+      path.startsWith('//') ||
+      RegExp(r'^[a-zA-Z][a-zA-Z0-9+.-]*:').hasMatch(path)) {
+    return null;
+  }
+
+  final uri = Uri.tryParse(path);
+  final cleanPath = uri?.path ?? path.split('?').first.split('#').first;
+  final query = uri?.queryParameters ?? const <String, String>{};
+
+  final reqMatch = RegExp(r'/requests/([^/?#]+)').firstMatch(cleanPath);
   if (reqMatch != null) {
     final id = reqMatch.group(1);
     if (id != null && id != 'new') {
-      if (path.contains('chat')) return '/requests/$id/chat';
+      if (cleanPath.contains('chat') || query['tab'] == 'chat') {
+        return '/requests/$id/chat';
+      }
       return '/requests/$id';
     }
     return '/requests';
   }
-  final inspMatch = RegExp(r'/inspections/([^/?#]+)').firstMatch(path);
+
+  final inspMatch = RegExp(
+    r'/inspections/([^/?#]+)(?:/([^/?#]+))?',
+  ).firstMatch(cleanPath);
   if (inspMatch != null) {
     final id = inspMatch.group(1);
-    if (id != null) return '/inspections/$id';
+    final subroute = inspMatch.group(2);
+    if (id != null && id.isNotEmpty) {
+      if (subroute == 'report' || query['tab'] == 'report') {
+        return '/inspections/$id?tab=1';
+      }
+      if (subroute == 'settlement' || query['tab'] == 'settlement') {
+        return '/inspections/$id?tab=2';
+      }
+      if (subroute == 'chat' || query['tab'] == 'chat') {
+        return '/inspections/$id/chat';
+      }
+      return '/inspections/$id';
+    }
   }
-  final reportMatch = RegExp(r'/reports/([^/?#]+)').firstMatch(path);
+
+  final reportMatch = RegExp(r'/reports/([^/?#]+)').firstMatch(cleanPath);
   if (reportMatch != null) {
     final id = reportMatch.group(1);
     if (id != null) return '/inspections/$id?tab=1';
   }
-  final assetMatch = RegExp(r'/assets/([^/?#]+)').firstMatch(path);
+
+  if (cleanPath.contains('/messages')) {
+    final reqId = query['requestId'];
+    if (reqId != null && reqId.isNotEmpty) {
+      return '/requests/${Uri.encodeComponent(reqId)}/chat';
+    }
+    final inspId = query['inspectionId'];
+    if (inspId != null && inspId.isNotEmpty) {
+      return '/inspections/${Uri.encodeComponent(inspId)}/chat';
+    }
+    return '/requests';
+  }
+
+  if (cleanPath.contains('/finance-history')) {
+    return '/finance-history';
+  }
+
+  final assetMatch = RegExp(r'/assets/([^/?#]+)').firstMatch(cleanPath);
   if (assetMatch != null) {
     final id = assetMatch.group(1);
     if (id != null) return '/assets/$id';
   }
-  if (path.contains('/assets')) return '/assets';
-  if (path.contains('/contracts')) {
-    final qMatch = RegExp(r'[?&]requestId=([^&#]+)').firstMatch(path);
-    final reqId = qMatch?.group(1);
+  if (cleanPath.contains('/assets')) return '/assets';
+  if (cleanPath.contains('/contracts')) {
+    final reqId = query['requestId'];
     if (reqId != null && reqId.isNotEmpty) {
-      return '/requests/${Uri.decodeComponent(reqId)}';
+      return '/requests/${Uri.encodeComponent(reqId)}';
     }
     return '/requests';
   }
+  if (cleanPath.endsWith('/dashboard')) return '/home';
   return null;
 }

@@ -561,7 +561,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get milestonePublished => 'Phát hành báo cáo chính thức';
 
   @override
-  String get assignedDroneLabel => 'Drone phân công';
+  String get assignedDroneLabel => 'Drone được phân công';
 
   @override
   String get inspectorLabel => 'Kiểm định viên';
@@ -1028,4 +1028,200 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get scheduleCrewAssignedGuidance =>
       'Tổ bay đã được phân công. Bấm Mở kiểm tra ở từng đợt bên dưới để theo dõi tiến độ bay và xem báo cáo.';
+
+  @override
+  String get contractTotalLabel => 'Tổng giá trị hợp đồng';
+
+  @override
+  String depositPaidRateLabel(Object rate) {
+    return 'Đã đặt cọc ($rate%)';
+  }
+
+  @override
+  String get requestReinspectionAction => 'Yêu cầu tái kiểm tra';
+
+  @override
+  String get resetUnpaidOrderAction => 'Hủy đơn thanh toán chưa hoàn tất';
+
+  @override
+  String get resetUnpaidOrderSuccess =>
+      'Đã xóa đơn thanh toán chưa hoàn tất trước đó. Bạn có thể chọn lại phương thức thanh toán.';
+
+  @override
+  String get paymentVerificationFailedNotice =>
+      'Xác thực thanh toán thất bại. Hóa đơn vẫn chưa được thanh toán — vui lòng thử lại bên dưới.';
+
+  @override
+  String get paymentSessionCancelledNotice =>
+      'Phiên thanh toán trực tuyến trước đã bị hủy hoặc chưa hoàn tất. Vui lòng chọn phương thức thanh toán bên dưới để thử lại.';
+
+  @override
+  String get paymentConfirmingNotice =>
+      'Đang xác nhận thanh toán với cổng thanh toán… Kéo để làm mới nếu trạng thái chưa cập nhật.';
+
+  @override
+  String get enterClarificationReasonError =>
+      'Vui lòng nhập lý do trước khi gửi.';
+
+  @override
+  String get reportPdfUnavailable =>
+      'Tệp PDF báo cáo trống hoặc chưa sẵn sàng.';
+
+  @override
+  String get paymentDocUnavailable =>
+      'Chứng từ thanh toán PDF trống hoặc chưa sẵn sàng.';
+
+  @override
+  String get vnpayInvalidUrl =>
+      'Liên kết thanh toán VNPay không hợp lệ. Vui lòng thử lại.';
+
+  @override
+  String get vnpayOpenFailed => 'Không thể mở trang thanh toán VNPay.';
+
+  @override
+  String get advisoryNotApproval => 'Tham khảo — không thay thế phê duyệt';
+
+  @override
+  String get flightOperationsSummaryTitle => 'Tóm tắt hoạt động bay';
+
+  @override
+  String flightSessionsCompletedSummary(Object completed, Object total) {
+    return '$completed/$total phiên bay đã hoàn tất';
+  }
+
+  @override
+  String get reinspectionDeliverableBanner =>
+      'Đây là báo cáo tái kiểm tra nhằm xác minh các lỗi trọng điểm từ đợt kiểm định trước.';
+
+  @override
+  String get inspectionCancelledNotice => 'Đợt kiểm định này đã bị hủy.';
+
+  @override
+  String get inspectionAbortedNotice =>
+      'Phiên kiểm định hiện trường đã bị dừng trước khi hoàn tất. Vui lòng xem ghi chú phiên bay hoặc liên hệ Quản lý qua trao đổi đơn hàng.';
+
+  @override
+  String get occurrenceStatusCancelled => 'Đã hủy';
+
+  @override
+  String get occurrenceStatusAssigned => 'Đã phân công';
+
+  @override
+  String get reportAcceptedPill => 'Đã nghiệm thu báo cáo';
+
+  @override
+  String get scheduleAllCancelledGuidance =>
+      'Tất cả đợt kiểm tra trong yêu cầu này đã bị hủy.';
+
+  @override
+  String get schedulePaymentDueGuidance =>
+      'Đã có kết quả kiểm tra chờ quyết toán. Mở đợt bay tương ứng bên dưới hoặc vào Lịch sử tài chính để thanh toán phần còn lại.';
+
+  @override
+  String get schedulePartialDispatchGuidance =>
+      'Một số đợt bay đã có tổ bay phụ trách, các đợt còn lại đang được Quản lý tiếp tục phân công.';
+
+  @override
+  String get reinspectionRequestBanner =>
+      'Tái kiểm tra sau khắc phục: cố định loại yêu cầu một lần cho tài sản của đợt kiểm định gốc.';
+
+  @override
+  String get assetAlreadyHasActiveRequest =>
+      'Tài sản này hiện đã có yêu cầu dịch vụ đang hoạt động.';
+
+  @override
+  String get selectAssetSearchHint => 'Tìm kiếm tài sản đang hoạt động…';
+
+  @override
+  String get activeRequestTag => 'Đang có yêu cầu';
+
+  @override
+  String get markAllReadAction => 'Đọc tất cả';
+
+  @override
+  String get allNotificationsMarkedRead =>
+      'Đã đánh dấu tất cả thông báo là đã đọc.';
+
+  @override
+  String get searchNotificationsHint => 'Tìm kiếm thông báo…';
+
+  @override
+  String unreadInspectionChatSection(Object count) {
+    return 'Trao đổi kiểm định chưa đọc ($count)';
+  }
+
+  @override
+  String get loadMore => 'Tải thêm';
+
+  @override
+  String get financeHistoryTitle => 'Lịch sử thanh toán & tài chính';
+
+  @override
+  String get financeHistorySubtitle =>
+      'Đặt cọc hợp đồng, biên nhận và quyết toán đợt bay';
+
+  @override
+  String get contractDepositsSection => 'Đặt cọc hợp đồng';
+
+  @override
+  String get flightSettlementsSection => 'Quyết toán đợt bay';
+
+  @override
+  String get noFinanceHistoryYet =>
+      'Chưa có giao dịch đặt cọc hoặc thanh toán nào.';
+
+  @override
+  String get openContractAction => 'Mở hợp đồng';
+
+  @override
+  String refundStatusLabel(Object status) {
+    return 'Hoàn tiền: $status';
+  }
+
+  @override
+  String refundedAmountLabel(Object amount) {
+    return 'Đã hoàn: $amount';
+  }
+
+  @override
+  String get documentTypeLabel => 'Loại tài liệu';
+
+  @override
+  String get docTypeOwnership => 'Giấy tờ sở hữu';
+
+  @override
+  String get docTypeInspectionHistory => 'Lịch sử kiểm định';
+
+  @override
+  String get docTypeMaintenanceRecord => 'Hồ sơ bảo trì';
+
+  @override
+  String get docTypeOther => 'Tài liệu khác';
+
+  @override
+  String airspaceNoFlyBlocked(Object zone) {
+    return 'Tọa độ nằm trong Vùng Cấm Bay Tuyệt Đối ($zone). Vui lòng chọn tọa độ hợp lệ ngoài vùng cấm bay.';
+  }
+
+  @override
+  String airspaceRestrictedWarning(Object zone) {
+    return 'Khu vực hạn chế bay ($zone): bắt buộc có giấy phép bay hợp lệ trước khi vận hành (cảnh báo MSG28).';
+  }
+
+  @override
+  String get airspaceClearNote =>
+      'Ngoài vùng cấm/hạn chế bay tĩnh (vẫn cần kiểm tra NOTAM trước khi bay).';
+
+  @override
+  String get editProfileAction => 'Chỉnh sửa hồ sơ';
+
+  @override
+  String get profileSavedSuccess => 'Đã cập nhật hồ sơ cá nhân.';
+
+  @override
+  String get avatarUrlOptional => 'Liên kết ảnh đại diện (không bắt buộc)';
+
+  @override
+  String get invalidCoordinatesError =>
+      'Nhập cả vĩ độ (-90..90) và kinh độ (-180..180) hợp lệ.';
 }

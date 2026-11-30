@@ -30,8 +30,9 @@ Dio dio(Ref ref) {
   final dio = Dio(
     BaseOptions(
       baseUrl: AppEnvironment.apiBaseUrl,
-      connectTimeout: const Duration(seconds: 15),
-      receiveTimeout: const Duration(seconds: 30),
+      connectTimeout: const Duration(seconds: 30),
+      sendTimeout: const Duration(seconds: 120),
+      receiveTimeout: const Duration(seconds: 120),
       headers: {'Accept': 'application/json'},
     ),
   );

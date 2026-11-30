@@ -68,8 +68,21 @@ class _CreateServiceRequestPageState
     }
   }
 
-  Future<void> _submit(int leadDays) async {
+  bool get _isReinspection =>
+      widget.sourceInspectionId != null &&
+      widget.sourceInspectionId!.trim().isNotEmpty;
+
+  bool get _isAssetLocked =>
+      _isReinspection &&
+      widget.initialAssetId != null &&
+      widget.initialAssetId!.trim().isNotEmpty;
+
+  Future<void> _submit(int leadDays, Set<String> activeAssetIds) async {
     if (!_formKey.currentState!.validate() || _selectedAssetId == null) {
+      return;
+    }
+    if (!_isReinspection && activeAssetIds.contains(_selectedAssetId)) {
+      setState(() => _error = context.l10n.assetAlreadyHasActiveRequest);
       return;
     }
     final minDate = earliestAllowedRequestDate(null, leadDays);
@@ -84,7 +97,7 @@ class _CreateServiceRequestPageState
       _error = null;
     });
 
-    final count = _requestType == 'RECURRING'
+    final count = !_isReinspection && _requestType == 'RECURRING'
         ? int.tryParse(_occurrenceCount.text.trim()) ?? 2
         : null;
 
@@ -99,18 +112,14 @@ class _CreateServiceRequestPageState
             requestedUntil: _isoDate(effectiveDate),
             windowStart: _windowStart,
             windowEnd: _windowEnd,
-            requestType: widget.sourceInspectionId != null
-                ? 'ONE_TIME'
-                : _requestType,
-            recurrenceUnit:
-                widget.sourceInspectionId == null && _requestType == 'RECURRING'
+            requestType: _isReinspection ? 'ONE_TIME' : _requestType,
+            recurrenceUnit: !_isReinspection && _requestType == 'RECURRING'
                 ? 'MONTH'
                 : null,
-            recurrenceInterval:
-                widget.sourceInspectionId == null && _requestType == 'RECURRING'
+            recurrenceInterval: !_isReinspection && _requestType == 'RECURRING'
                 ? _recurrenceMonths
                 : null,
-            occurrenceCount: widget.sourceInspectionId != null ? null : count,
+            occurrenceCount: _isReinspection ? null : count,
           ),
         );
     if (!mounted) return;
@@ -127,19 +136,138 @@ class _CreateServiceRequestPageState
     }
   }
 
+  Future<void> _pickAssetModal(
+    List<Asset> assets,
+    Set<String> activeAssetIds,
+  ) async {
+    final l10n = context.l10n;
+    var query = '';
+    final chosen = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final q = query.trim().toLowerCase();
+          final matches = q.isEmpty
+              ? assets
+              : assets
+                    .where(
+                      (a) =>
+                          a.name.toLowerCase().contains(q) ||
+                          a.code.toLowerCase().contains(q) ||
+                          formatLocationDisplay(
+                            a.locationText,
+                          ).toLowerCase().contains(q),
+                    )
+                    .toList();
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.72,
+            minChildSize: 0.45,
+            maxChildSize: 0.92,
+            builder: (ctx, controller) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    l10n.selectAsset,
+                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    autofocus: false,
+                    onChanged: (val) => setSheetState(() => query = val),
+                    decoration: InputDecoration(
+                      hintText: l10n.selectAssetSearchHint,
+                      prefixIcon: const Icon(Icons.search_rounded),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: ListView.separated(
+                      controller: controller,
+                      itemCount: matches.length,
+                      separatorBuilder: (_, _) => const Divider(height: 1),
+                      itemBuilder: (ctx, index) {
+                        final asset = matches[index];
+                        final hasActiveReq =
+                            !_isReinspection &&
+                            activeAssetIds.contains(asset.id);
+                        return ListTile(
+                          enabled: !hasActiveReq,
+                          selected: asset.id == _selectedAssetId,
+                          title: Text('${asset.name} (${asset.code})'),
+                          subtitle: Text(
+                            formatLocationDisplay(asset.locationText),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: hasActiveReq
+                              ? Chip(
+                                  label: Text(
+                                    l10n.activeRequestTag,
+                                    style: const TextStyle(fontSize: 11),
+                                  ),
+                                )
+                              : asset.id == _selectedAssetId
+                              ? const Icon(Icons.check_circle_rounded)
+                              : null,
+                          onTap: hasActiveReq
+                              ? null
+                              : () => Navigator.of(ctx).pop(asset.id),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    if (chosen != null && mounted) {
+      setState(() => _selectedAssetId = chosen);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final assets = (ref.watch(assetListProvider).value ?? const <Asset>[])
         .where((a) => a.isActive)
         .toList();
+    final requests =
+        ref.watch(serviceRequestsProvider).value ?? const <ServiceRequest>[];
+    final activeAssetIds = {
+      for (final req in requests)
+        if (req.effectiveStatus.toUpperCase() != 'CANCELLED') req.assetId,
+    };
+
     if (_selectedAssetId == null && assets.isNotEmpty) {
       final preferred = widget.initialAssetId;
-      _selectedAssetId =
-          (preferred != null && assets.any((a) => a.id == preferred))
-          ? preferred
-          : assets.first.id;
+      if (preferred != null && assets.any((a) => a.id == preferred)) {
+        _selectedAssetId = preferred;
+      } else {
+        final available = assets.where((a) => !activeAssetIds.contains(a.id));
+        _selectedAssetId = available.isNotEmpty
+            ? available.first.id
+            : assets.first.id;
+      }
     }
+    final selectedAsset = assets.cast<Asset?>().firstWhere(
+      (a) => a?.id == _selectedAssetId,
+      orElse: () => null,
+    );
+    final selectedAssetBlocked =
+        !_isReinspection &&
+        _selectedAssetId != null &&
+        activeAssetIds.contains(_selectedAssetId);
+
     final leadDays =
         ref.watch(serviceRequestLeadDaysProvider).value ??
         minimumInspectionLeadDays;
@@ -180,13 +308,31 @@ class _CreateServiceRequestPageState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (_isReinspection) ...[
+                            Container(
+                              key: const Key('reinspection-request-banner'),
+                              padding: const EdgeInsets.all(12),
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.primaryContainer,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                l10n.reinspectionRequestBanner,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
+                          ],
                           if (_error != null) ...[
                             Container(
                               padding: const EdgeInsets.all(12),
                               margin: const EdgeInsets.only(bottom: 12),
                               decoration: BoxDecoration(
-                                color: Theme.of(context).colorScheme.error
-                                    .withValues(alpha: 0.1),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.error.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -197,49 +343,55 @@ class _CreateServiceRequestPageState
                               ),
                             ),
                           ],
-                          DropdownButtonFormField<String>(
-                            initialValue: _selectedAssetId,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                              labelText: l10n.selectAsset,
+                          InkWell(
+                            key: const Key('asset-picker-field'),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _isAssetLocked
+                                ? null
+                                : () => _pickAssetModal(assets, activeAssetIds),
+                            child: InputDecorator(
+                              decoration: InputDecoration(
+                                labelText: l10n.selectAsset,
+                                suffixIcon: _isAssetLocked
+                                    ? const Icon(Icons.lock_outline_rounded)
+                                    : const Icon(Icons.expand_more_rounded),
+                                errorText: selectedAssetBlocked
+                                    ? l10n.assetAlreadyHasActiveRequest
+                                    : null,
+                              ),
+                              child: Text(
+                                selectedAsset != null
+                                    ? '${selectedAsset.name} (${selectedAsset.code})'
+                                    : l10n.selectAsset,
+                                overflow: TextOverflow.ellipsis,
+                                maxLines: 1,
+                              ),
                             ),
-                            items: [
-                              for (final asset in assets)
-                                DropdownMenuItem(
-                                  value: asset.id,
-                                  child: Text(
-                                    '${asset.name} (${asset.code})',
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 1,
-                                  ),
+                          ),
+                          if (!_isReinspection) ...[
+                            const SizedBox(height: 14),
+                            Text(
+                              l10n.requestTypeLabel,
+                              style: Theme.of(context).textTheme.labelLarge,
+                            ),
+                            const SizedBox(height: 8),
+                            SegmentedButton<String>(
+                              segments: [
+                                ButtonSegment(
+                                  value: 'ONE_TIME',
+                                  label: Text(l10n.requestTypeOneTime),
                                 ),
-                            ],
-                            onChanged: (v) =>
-                                setState(() => _selectedAssetId = v),
-                            validator: (v) => v == null ? l10n.required : null,
-                          ),
-                          const SizedBox(height: 14),
-                          Text(
-                            l10n.requestTypeLabel,
-                            style: Theme.of(context).textTheme.labelLarge,
-                          ),
-                          const SizedBox(height: 8),
-                          SegmentedButton<String>(
-                            segments: [
-                              ButtonSegment(
-                                value: 'ONE_TIME',
-                                label: Text(l10n.requestTypeOneTime),
-                              ),
-                              ButtonSegment(
-                                value: 'RECURRING',
-                                label: Text(l10n.requestTypeRecurring),
-                              ),
-                            ],
-                            selected: {_requestType},
-                            onSelectionChanged: (set) {
-                              setState(() => _requestType = set.first);
-                            },
-                          ),
+                                ButtonSegment(
+                                  value: 'RECURRING',
+                                  label: Text(l10n.requestTypeRecurring),
+                                ),
+                              ],
+                              selected: {_requestType},
+                              onSelectionChanged: (set) {
+                                setState(() => _requestType = set.first);
+                              },
+                            ),
+                          ],
                           const SizedBox(height: 14),
                           ListTile(
                             contentPadding: EdgeInsets.zero,
@@ -312,7 +464,8 @@ class _CreateServiceRequestPageState
                               ),
                             ],
                           ),
-                          if (_requestType == 'RECURRING') ...[
+                          if (!_isReinspection &&
+                              _requestType == 'RECURRING') ...[
                             const SizedBox(height: 12),
                             Row(
                               children: [
@@ -371,9 +524,9 @@ class _CreateServiceRequestPageState
                           const SizedBox(height: 18),
                           FilledButton(
                             key: const Key('submit-service-request-btn'),
-                            onPressed: _submitting
+                            onPressed: _submitting || selectedAssetBlocked
                                 ? null
-                                : () => _submit(leadDays),
+                                : () => _submit(leadDays, activeAssetIds),
                             child: Text(
                               _submitting ? l10n.submitting : l10n.confirm,
                             ),

@@ -10,17 +10,24 @@ import 'package:smart_drone_inspection/features/auth/presentation/forgot_passwor
 import 'package:smart_drone_inspection/features/auth/presentation/login_page.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/providers/session_provider.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/register_page.dart';
+import 'package:smart_drone_inspection/features/auth/domain/models/auth_user.dart';
+import 'package:smart_drone_inspection/features/auth/domain/models/user_role.dart';
+import 'package:smart_drone_inspection/features/contracts/domain/models/finance_history.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
+import 'package:smart_drone_inspection/features/contracts/presentation/pages/create_service_request_page.dart';
+import 'package:smart_drone_inspection/features/contracts/presentation/pages/finance_history_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/service_request_detail_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/providers/contract_providers.dart';
 import 'package:smart_drone_inspection/features/dashboard/presentation/customer_dashboard_page.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
+import 'package:smart_drone_inspection/features/inspections/domain/models/knowledge_recommendation.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/inspection_detail_page.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/providers/inspection_detail_provider.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/providers/inspections_provider.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/widgets/sepay_qr_dialog.dart';
 import 'package:smart_drone_inspection/features/notifications/domain/models/app_notification.dart';
 import 'package:smart_drone_inspection/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:smart_drone_inspection/features/profile/presentation/profile_page.dart';
 import 'package:smart_drone_inspection/l10n/app_localizations.dart';
 
 class _RejectingNonCustomerAuthNotifier extends AuthNotifier {
@@ -562,4 +569,298 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'ServiceRequestDetailPage suppresses Open inspection for CANCELLED occurrence and shows all-cancelled guidance',
+    (tester) async {
+      final cancelledReq = ServiceRequest.fromJson({
+        'id': 'req-can-1',
+        'ownerCustomerId': 'cust-1',
+        'assetId': 'asset-1',
+        'description': 'Annual facade flight',
+        'requestedFrom': '2026-12-01',
+        'requestedUntil': '2026-12-01',
+        'timezone': 'Asia/Ho_Chi_Minh',
+        'windowStart': '08:00',
+        'windowEnd': '17:00',
+        'requestType': 'ONE_TIME',
+        'status': 'CONTRACT_SIGNED',
+        'createdAt': '2026-10-20T08:00:00Z',
+        'occurrences': [
+          {
+            'id': 'occ-can',
+            'occurrenceIndex': 1,
+            'plannedStartAt': '2026-12-01T01:00:00Z',
+            'plannedEndAt': '2026-12-01T03:00:00Z',
+            'status': 'CANCELLED',
+            'inspectionId': 'insp-orphan',
+            'totalPrice': 5000000,
+          },
+        ],
+      });
+
+      await tester.pumpWidget(
+        _wrapApp(const ServiceRequestDetailPage(requestId: 'req-can-1'), [
+          assetListProvider.overrideWith(() => _StubAssetsNotifier(const [])),
+          contractDepositRateProvider.overrideWith((ref) async => 30.0),
+          serviceRequestDetailProvider('req-can-1')
+              .overrideWith((ref) async => cancelledReq),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.textContaining('All inspection flights in this request have been cancelled'),
+        200,
+        scrollable: find.descendant(
+          of: find.byType(ListView),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(
+        find.byKey(const Key('open-occurrence-inspection-occ-can')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'CreateServiceRequestPage locks re-inspection mode and blocks assets with active requests',
+    (tester) async {
+      final asset = Asset.fromJson({
+        'id': 'a-active',
+        'code': 'TWR-01',
+        'name': 'Active Tower',
+        'locationText': 'District 1',
+        'status': 'ACTIVE',
+        'categoryId': 'c-1',
+        'createdAt': '2026-10-01T00:00:00Z',
+      });
+      final activeReq = ServiceRequest.fromJson({
+        'id': 'r-open',
+        'ownerCustomerId': 'cust-1',
+        'assetId': 'a-active',
+        'description': 'Existing active request',
+        'requestedFrom': '2026-12-15',
+        'requestedUntil': '2026-12-15',
+        'timezone': 'Asia/Ho_Chi_Minh',
+        'windowStart': '08:00',
+        'windowEnd': '17:00',
+        'requestType': 'ONE_TIME',
+        'status': 'OPEN',
+        'createdAt': '2026-10-20T08:00:00Z',
+      });
+
+      await tester.pumpWidget(
+        _wrapApp(const CreateServiceRequestPage(), [
+          assetListProvider.overrideWith(() => _StubAssetsNotifier([asset])),
+          serviceRequestsProvider.overrideWith(
+            () => _StubRequestsNotifier([activeReq]),
+          ),
+          serviceRequestLeadDaysProvider.overrideWith((ref) async => 15),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.textContaining('already has an active service request'),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(
+        _wrapApp(
+          const CreateServiceRequestPage(
+            sourceInspectionId: 'insp-1',
+            initialAssetId: 'a-active',
+          ),
+          [
+            assetListProvider.overrideWith(() => _StubAssetsNotifier([asset])),
+            serviceRequestsProvider.overrideWith(
+              () => _StubRequestsNotifier([activeReq]),
+            ),
+            serviceRequestLeadDaysProvider.overrideWith((ref) async => 15),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('reinspection-request-banner')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'InspectionDetailPage renders CANCELLED banner, droneSummary, and gates Re-inspection',
+    (tester) async {
+      final bundle = CustomerInspectionBundle(
+        inspection: Inspection.fromJson({
+          'id': 'insp-reinsp',
+          'assetId': 'a-1',
+          'assetName': 'Saigon Tower',
+          'status': 'CANCELLED',
+          'inspectionType': 'RE_INSPECTION',
+          'paymentStatus': 'PAID',
+          'paymentAmount': 6000000,
+          'reportStatus': 'PUBLISHED',
+          'reportAccepted': true,
+        }),
+        findings: [
+          InspectionFinding.fromJson({
+            'id': 'f-del',
+            'inspectionId': 'insp-reinsp',
+            'status': 'CONFIRMED',
+            'findingCode': 'DEL-1',
+            'defectLabel': 'Soft deleted crack',
+            'severity': 'LOW',
+            'technicalNotes': '',
+            'isDeleted': true,
+          }),
+        ],
+        reportVersions: [
+          InspectionReportVersion.fromJson({
+            'id': 'ver-1',
+            'versionNo': 1,
+            'status': 'PUBLISHED',
+            'createdAt': '2026-11-30T08:00:00Z',
+            'summary': 'Verified repair',
+            'reportContext': {
+              'assignedDrone': {
+                'manufacturer': 'DJI',
+                'model': 'M300 RTK',
+                'serialNumber': 'SN-999',
+              },
+            },
+          }),
+        ],
+        paymentStatus: ReportPaymentStatus.fromJson({
+          'paid': true,
+          'reportAccepted': true,
+          'paymentStatus': 'PAID',
+          'amount': 6000000,
+        }),
+      );
+
+      await tester.pumpWidget(
+        _wrapApp(
+          const InspectionDetailPage(
+            inspectionId: 'insp-reinsp',
+            initialTab: 0,
+          ),
+          [
+            inspectionBundleProvider('insp-reinsp')
+                .overrideWith((ref) async => bundle),
+            reportAiSummaryProvider((
+              inspectionId: 'insp-reinsp',
+              versionId: 'ver-1',
+            )).overrideWith((ref) async => null),
+            knowledgeRecommendationsProvider('insp-reinsp').overrideWith(
+              (ref) async => const KnowledgeRecommendationResponse(),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('inspection-halted-banner')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Soft deleted crack'), findsNothing);
+
+      await tester.tap(find.text('Report'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('reinspection-deliverable-banner')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('DJI · M300 RTK · SN-999'), findsOneWidget);
+
+      await tester.tap(find.text('Settlement'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('request-reinspection-btn')),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'FinanceHistoryPage displays Contract deposits and Flight settlements',
+    (tester) async {
+      final pageData = CustomerFinanceHistoryPage.fromJson({
+        'page': 0,
+        'size': 20,
+        'totalElements': 1,
+        'contractDeposits': [
+          {
+            'requestId': 'req-1',
+            'assetName': 'Vietcombank Tower',
+            'currency': 'VND',
+            'depositRate': 30,
+            'amount': 3300000,
+            'depositMethod': 'SEPAY',
+            'reference': 'DEP-VND-1',
+          },
+        ],
+        'content': [
+          {
+            'occurrenceId': 'occ-1',
+            'requestId': 'req-1',
+            'occurrenceIndex': 1,
+            'assetName': 'Vietcombank Tower',
+            'currency': 'VND',
+            'amount': 7700000,
+            'status': 'PAID',
+            'paymentMethod': 'VNPAY',
+            'reference': 'VNP-88',
+          },
+        ],
+      });
+
+      await tester.pumpWidget(
+        _wrapApp(const FinanceHistoryPage(), [
+          customerFinanceHistoryProvider(0).overrideWith((ref) async => pageData),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Vietcombank Tower'), findsWidgets);
+      expect(find.textContaining('DEP-VND-1'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ProfilePage renders Edit profile button and Finance History link',
+    (tester) async {
+      final authSession = AuthSession.authenticated(
+        const AuthUser(
+          id: 'u-1',
+          email: 'cust@sdi.test',
+          fullName: 'Saigon Infra',
+          roles: [UserRole.customer],
+        ),
+      );
+      await tester.pumpWidget(
+        _wrapApp(const ProfilePage(), [
+          authNotifierProvider.overrideWith(
+            () => _AuthenticatedAuthNotifier(authSession),
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('edit-profile-btn')), findsOneWidget);
+      expect(
+        find.byKey(const Key('profile-finance-history-tile')),
+        findsOneWidget,
+      );
+    },
+  );
+}
+
+class _AuthenticatedAuthNotifier extends AuthNotifier {
+  _AuthenticatedAuthNotifier(this._session);
+  final AuthSession _session;
+  @override
+  Future<AuthSession> build() async => _session;
 }

@@ -130,9 +130,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
       case ApiSuccess(:final data):
         if (data.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Report PDF is empty or unavailable.'),
-            ),
+            SnackBar(content: Text(context.l10n.reportPdfUnavailable)),
           );
           return;
         }
@@ -175,9 +173,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
       case ApiSuccess(:final data):
         if (data.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Payment document PDF is empty or unavailable.'),
-            ),
+            SnackBar(content: Text(context.l10n.paymentDocUnavailable)),
           );
           return;
         }
@@ -311,7 +307,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
               onPressed: () {
                 if (reasonCtrl.text.trim().isEmpty) {
                   setDialogState(
-                    () => validationError = 'Enter a reason before submitting.',
+                    () => validationError = l10n.enterClarificationReasonError,
                   );
                   return;
                 }
@@ -401,11 +397,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
         final uri = Uri.tryParse(data.checkoutUrl);
         if (uri == null || data.checkoutUrl.trim().isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'VNPay checkout link is invalid. Please try again.',
-              ),
-            ),
+            SnackBar(content: Text(context.l10n.vnpayInvalidUrl)),
           );
           return;
         }
@@ -416,15 +408,13 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
           );
           if (mounted && !launched) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Could not open the VNPay payment page.'),
-              ),
+              SnackBar(content: Text(context.l10n.vnpayOpenFailed)),
             );
           }
         } catch (err) {
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text('Could not open VNPay: $err')),
+              SnackBar(content: Text('${context.l10n.vnpayOpenFailed} ($err)')),
             );
           }
         }
@@ -449,11 +439,7 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
       case ApiSuccess():
         _refreshBundle();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Previous unpaid payment order cleared. You can choose a payment method again.',
-            ),
-          ),
+          SnackBar(content: Text(context.l10n.resetUnpaidOrderSuccess)),
         );
       case ApiError(:final failure):
         _refreshBundle();
@@ -644,14 +630,58 @@ class _TrackingTab extends StatelessWidget {
     ];
 
     final confirmedFindings = bundle.findings
-        .where((f) => f.status == 'CONFIRMED' || s3)
+        .where((f) => !f.isDeleted && (f.status == 'CONFIRMED' || s3))
         .toList();
+    final isCancelledOrAborted =
+        status.toUpperCase() == 'CANCELLED' ||
+        status.toUpperCase() == 'ABORTED';
 
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (isCancelledOrAborted) ...[
+            Builder(
+              builder: (context) {
+                final (bg, fg) = statusColorsForTone(
+                  context,
+                  StatusTone.danger,
+                );
+                return Container(
+                  key: const Key('inspection-halted-banner'),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: fg.withValues(alpha: 0.25)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.cancel_outlined, size: 18, color: fg),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          status.toUpperCase() == 'CANCELLED'
+                              ? l10n.inspectionCancelledNotice
+                              : l10n.inspectionAbortedNotice,
+                          style: TextStyle(
+                            color: fg,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
           if (!verdictExpiry.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -999,11 +1029,65 @@ class _OfficialReportTab extends ConsumerWidget {
       )),
     );
 
+    final resolvedDroneSummary = () {
+      final ctxDrone = openVersion!.droneSummary;
+      if (ctxDrone != null && ctxDrone.trim().isNotEmpty) {
+        return ctxDrone.trim();
+      }
+      final parts = [
+        bundle.inspection.droneModel,
+        bundle.inspection.droneSerialNumber,
+      ].whereType<String>().map((s) => s.trim()).where((s) => s.isNotEmpty);
+      return parts.isEmpty ? null : parts.join(' · ');
+    }();
+    final totalSessions = bundle.fieldSessions.length;
+    final completedSessions = bundle.fieldSessions
+        .where((s) => s.status.toUpperCase() == 'COMPLETED')
+        .length;
+
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (bundle.inspection.isReinspection && openVersion!.isPublished)
+            Builder(
+              builder: (context) {
+                final (bg, fg) = statusColorsForTone(
+                  context,
+                  StatusTone.primary,
+                );
+                return Container(
+                  key: const Key('reinspection-deliverable-banner'),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: fg.withValues(alpha: 0.22)),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.info_outline_rounded, size: 18, color: fg),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.reinspectionDeliverableBanner,
+                          style: TextStyle(
+                            color: fg,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           if (!summarizeVerdictExpiry(bundle.reinspectionVerifications).isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -1069,6 +1153,20 @@ class _OfficialReportTab extends ConsumerWidget {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
+                  if (resolvedDroneSummary != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '${l10n.assignedDroneLabel}: $resolvedDroneSummary',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  if (totalSessions > 0) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      '${l10n.flightOperationsSummaryTitle}: ${l10n.flightSessionsCompletedSummary(completedSessions, totalSessions)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   if (openVersion!.isPublished)
                     SizedBox(
@@ -1127,9 +1225,20 @@ class _OfficialReportTab extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (ai != null) ...[
-                            StatusPill(
-                              label: l10n.overallRiskLabel(ai.overallRisk),
-                              tone: statusToneForCode(ai.overallRisk),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                StatusPill(
+                                  label: l10n.overallRiskLabel(ai.overallRisk),
+                                  tone: statusToneForCode(ai.overallRisk),
+                                ),
+                                Text(
+                                  l10n.advisoryNotApproval,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
                             ),
                             const SizedBox(height: 10),
                           ],
@@ -1283,12 +1392,13 @@ class _SettlementTab extends StatelessWidget {
                         payment.depositAmount != null &&
                         payment.depositAmount! > 0) ...[
                       _InvoiceLine(
-                        label: 'Contract total',
+                        label: l10n.contractTotalLabel,
                         value: formatVnd(payment.amount),
                       ),
                       _InvoiceLine(
-                        label:
-                            'Deposit paid (${(payment.depositRate ?? 30).toStringAsFixed(0)}%)',
+                        label: l10n.depositPaidRateLabel(
+                          (payment.depositRate ?? 30).toStringAsFixed(0),
+                        ),
                         value: '-${formatVnd(payment.depositAmount)}',
                       ),
                       const Divider(height: 18),
@@ -1410,8 +1520,13 @@ class _SettlementTab extends StatelessWidget {
                             label: Text(l10n.downloadOfficialPdf),
                           ),
                         ),
-                        if (bundle.inspection.status.toUpperCase() ==
-                            'COMPLETED') ...[
+                        if (openVersion!.isPublished &&
+                            !bundle.inspection.isReinspection &&
+                            bundle.findings.any(
+                              (f) =>
+                                  !f.isDeleted &&
+                                  f.status.toUpperCase() == 'CONFIRMED',
+                            )) ...[
                           const SizedBox(height: 10),
                           SizedBox(
                             width: double.infinity,
@@ -1423,12 +1538,11 @@ class _SettlementTab extends StatelessWidget {
                                       final params = <String, String>{
                                         'sourceInspectionId':
                                             bundle.inspection.id,
-                                        if (bundle.inspection.assetId != null &&
-                                            bundle
-                                                .inspection
-                                                .assetId!
-                                                .isNotEmpty)
-                                          'assetId': bundle.inspection.assetId!,
+                                        if (bundle
+                                            .inspection
+                                            .assetId
+                                            .isNotEmpty)
+                                          'assetId': bundle.inspection.assetId,
                                       };
                                       context.push(
                                         Uri(
@@ -1438,7 +1552,7 @@ class _SettlementTab extends StatelessWidget {
                                       );
                                     },
                               icon: const Icon(Icons.replay_rounded),
-                              label: const Text('Request Re-inspection'),
+                              label: Text(l10n.requestReinspectionAction),
                             ),
                           ),
                         ],
@@ -1460,8 +1574,8 @@ class _SettlementTab extends StatelessWidget {
                             ),
                             child: Text(
                               paymentReturnCode == 'invalid_signature'
-                                  ? 'Payment verification failed. Your invoice remains unpaid — please retry below.'
-                                  : 'The previous online payment session was cancelled or did not complete. Please select a payment method below to retry.',
+                                  ? l10n.paymentVerificationFailedNotice
+                                  : l10n.paymentSessionCancelledNotice,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: Theme.of(context)
@@ -1481,7 +1595,7 @@ class _SettlementTab extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              'Confirming payment with gateway… Pull to refresh if status has not updated yet.',
+                              l10n.paymentConfirmingNotice,
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
                                     color: Theme.of(context)
@@ -1516,7 +1630,7 @@ class _SettlementTab extends StatelessWidget {
                             key: const Key('reset-unpaid-order-btn'),
                             onPressed: busy ? null : onCancelUnpaidOrder,
                             icon: const Icon(Icons.restart_alt_rounded),
-                            label: const Text('Reset unpaid payment order'),
+                            label: Text(l10n.resetUnpaidOrderAction),
                           ),
                         ],
                         const SizedBox(height: 8),

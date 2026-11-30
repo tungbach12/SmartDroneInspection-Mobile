@@ -6,6 +6,7 @@ import 'package:smart_drone_inspection/core/network/api_failure.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/network/providers.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
+import 'package:smart_drone_inspection/features/contracts/domain/models/finance_history.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
 
@@ -223,6 +224,23 @@ class ContractRepository {
       );
       return ApiResult.success(
         Uint8List.fromList(response.data ?? const <int>[]),
+      );
+    } on DioException catch (e) {
+      return ApiResult.failure(mapDioError(e));
+    }
+  }
+
+  Future<ApiResult<CustomerFinanceHistoryPage>> getCustomerFinanceHistory({
+    int page = 0,
+    int size = 20,
+  }) async {
+    try {
+      final response = await _dio.get<Map<String, dynamic>>(
+        '/contracts/requests/finance-history/customer',
+        queryParameters: {'page': page, 'size': size},
+      );
+      return ApiResult.success(
+        CustomerFinanceHistoryPage.fromJson(response.data!),
       );
     } on DioException catch (e) {
       return ApiResult.failure(mapDioError(e));
