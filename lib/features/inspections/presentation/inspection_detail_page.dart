@@ -1297,11 +1297,7 @@ class _SettlementTab extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          isPaid
-                              ? l10n.totalPaid
-                              : payment.isDepositPaid
-                              ? 'Remaining balance (70%)'
-                              : l10n.amountToPay,
+                          isPaid ? l10n.totalPaid : l10n.amountToPay,
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                         Text(
