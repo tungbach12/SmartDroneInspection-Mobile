@@ -383,6 +383,39 @@ class AuthRepository {
     }
   }
 
+  Future<ApiResult<AuthUser>> updateProfile({
+    required String fullName,
+    String? phoneNumber,
+  }) async {
+    try {
+      final trimmedPhone = phoneNumber?.trim();
+      final response = await _authDio.patch<Map<String, dynamic>>(
+        '/users/me',
+        data: {
+          'fullName': fullName.trim(),
+          'phoneNumber': (trimmedPhone != null && trimmedPhone.isNotEmpty)
+              ? trimmedPhone
+              : null,
+        },
+      );
+      return ApiResult.success(AuthUser.fromJson(response.data!));
+    } on DioException catch (e) {
+      return ApiResult.failure(mapDioError(e));
+    }
+  }
+
+  Future<ApiResult<AuthUser>> updateAvatar(String avatarUrl) async {
+    try {
+      final response = await _authDio.patch<Map<String, dynamic>>(
+        '/auth/profile/avatar',
+        data: {'avatarUrl': avatarUrl.trim()},
+      );
+      return ApiResult.success(AuthUser.fromJson(response.data!));
+    } on DioException catch (e) {
+      return ApiResult.failure(mapDioError(e));
+    }
+  }
+
   Future<ApiResult<void>> changePassword({
     required String currentPassword,
     required String newPassword,

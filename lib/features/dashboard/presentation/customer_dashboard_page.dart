@@ -39,14 +39,34 @@ class CustomerDashboardPage extends ConsumerWidget {
     final unreadTotal = ref.watch(totalUnreadBadgeProvider);
 
     final assetById = {for (final a in assets) a.id: a};
+    final occByInspectionId = <String, ServiceRequestOccurrence>{};
+    for (final req in requests) {
+      for (final occ in req.occurrences) {
+        if (occ.inspectionId != null) {
+          occByInspectionId[occ.inspectionId!] = occ;
+        }
+      }
+    }
+    String resolvedPayStatus(Inspection i) =>
+        (i.paymentStatus ??
+                occByInspectionId[i.id]?.paymentStatus ??
+                'NOT_APPLICABLE')
+            .toUpperCase();
+
     final activeAssetsCount = assets.where((a) => a.isActive).length;
     final inProgressCount = inspections
-        .where((i) => i.status != 'COMPLETED' && i.status != 'CANCELLED')
+        .where(
+          (i) =>
+              !i.hasPublishedReport &&
+              i.status.toUpperCase() != 'CANCELLED',
+        )
         .length;
     final publishedReportsCount = inspections
         .where((i) => i.hasPublishedReport)
         .length;
-    final settledCount = inspections.where((i) => i.isPaid).length;
+    final settledCount = inspections
+        .where((i) => resolvedPayStatus(i) == 'PAID')
+        .length;
 
     return Scaffold(
       appBar: AppBar(
@@ -128,7 +148,28 @@ class CustomerDashboardPage extends ConsumerWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 14),
+            MotionEntrance(
+              delay: const Duration(milliseconds: 70),
+              child: Card(
+                child: ListTile(
+                  key: const Key('dashboard-finance-history-tile'),
+                  leading: const LeadingGlyphBadge(
+                    icon: Icons.receipt_long_rounded,
+                    tone: StatusTone.primary,
+                    size: 38,
+                  ),
+                  title: Text(
+                    l10n.financeHistoryTitle,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  subtitle: Text(l10n.financeHistorySubtitle),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => context.push('/finance-history'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
 
             _SectionHeader(
               title: l10n.recentInspectionsTitle,
@@ -149,31 +190,29 @@ class CustomerDashboardPage extends ConsumerWidget {
                 child: Column(
                   children: [
                     for (final item in inspections.take(4)) ...[
-                      _DashboardItemRow(
-                        icon: Icons.flight_takeoff_rounded,
-                        tone: statusToneForCode(
-                          item.hasPublishedReport
-                              ? item.paymentStatus
-                              : item.status,
-                        ),
-                        title:
-                            item.assetName ??
-                            assetById[item.assetId]?.name ??
-                            '#${item.id.substring(0, 8)}',
-                        subtitle:
-                            '${formatDateShort(item.plannedStartAt)} · ${localizedInspectionStatus(l10n, item.status)}',
-                        pillLabel: item.hasPublishedReport
-                            ? localizedPaymentStatus(
-                                l10n,
-                                item.paymentStatus ?? 'PAYMENT_DUE',
-                              )
-                            : localizedInspectionStatus(l10n, item.status),
-                        pillTone: statusToneForCode(
-                          item.hasPublishedReport
-                              ? item.paymentStatus
-                              : item.status,
-                        ),
-                        onTap: () => context.push('/inspections/${item.id}'),
+                      Builder(
+                        builder: (context) {
+                          final payStatus = resolvedPayStatus(item);
+                          return _DashboardItemRow(
+                            icon: Icons.flight_takeoff_rounded,
+                            tone: statusToneForCode(
+                              item.hasPublishedReport ? payStatus : item.status,
+                            ),
+                            title:
+                                item.assetName ??
+                                assetById[item.assetId]?.name ??
+                                '#${item.id.substring(0, 8)}',
+                            subtitle:
+                                '${formatDateShort(item.plannedStartAt)} · ${localizedInspectionStatus(l10n, item.status)}',
+                            pillLabel: item.hasPublishedReport
+                                ? localizedPaymentStatus(l10n, payStatus)
+                                : localizedInspectionStatus(l10n, item.status),
+                            pillTone: statusToneForCode(
+                              item.hasPublishedReport ? payStatus : item.status,
+                            ),
+                            onTap: () => context.push('/inspections/${item.id}'),
+                          );
+                        },
                       ),
                       const SizedBox(height: 8),
                     ],

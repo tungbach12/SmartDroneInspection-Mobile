@@ -112,4 +112,12 @@ class InspectionChatThread {
   final String? counterpartName;
   final String? counterpartRole;
   final List<InspectionChatMessage> messages;
+
+  int unreadCountForUser(String? currentUserId) {
+    return messages.where((m) {
+      if (m.readAt != null) return false;
+      if (currentUserId == null || currentUserId.isEmpty) return true;
+      return m.authorUserId != currentUserId;
+    }).length;
+  }
 }

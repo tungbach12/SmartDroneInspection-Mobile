@@ -6,18 +6,31 @@ import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart'
 
 class AssetListNotifier extends AsyncNotifier<List<Asset>> {
   String _searchQuery = '';
+  int _page = 1;
+  bool _hasMore = false;
+  bool _loadingMore = false;
 
   String get searchQuery => _searchQuery;
+  bool get hasMore => _hasMore;
+  bool get loadingMore => _loadingMore;
 
   @override
-  Future<List<Asset>> build() => _fetch();
+  Future<List<Asset>> build() => _fetch(1);
 
-  Future<List<Asset>> _fetch() async {
+  Future<List<Asset>> _fetch(int page) async {
     final result = await ref
         .read(assetRepositoryProvider)
-        .list(search: _searchQuery.isEmpty ? null : _searchQuery);
+        .listPaged(
+          page: page,
+          pageSize: 20,
+          search: _searchQuery.isEmpty ? null : _searchQuery,
+        );
     return switch (result) {
-      ApiSuccess(:final data) => data,
+      ApiSuccess(:final data) => () {
+        _page = data.page;
+        _hasMore = data.hasMore;
+        return data.items;
+      }(),
       ApiError(:final failure) => throw ApiFailureException(failure),
     };
   }
@@ -25,12 +38,29 @@ class AssetListNotifier extends AsyncNotifier<List<Asset>> {
   Future<void> setSearch(String query) async {
     _searchQuery = query.trim();
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(_fetch);
+    state = await AsyncValue.guard(() => _fetch(1));
   }
 
   Future<void> refresh() async {
     state = const AsyncValue.loading();
-    state = await AsyncValue.guard(_fetch);
+    state = await AsyncValue.guard(() => _fetch(1));
+  }
+
+  Future<void> loadMore() async {
+    if (!_hasMore || _loadingMore) return;
+    _loadingMore = true;
+    try {
+      final next = await _fetch(_page + 1);
+      final current = state.value ?? const <Asset>[];
+      final existing = {for (final a in current) a.id};
+      state = AsyncData([
+        ...current,
+        for (final item in next)
+          if (!existing.contains(item.id)) item,
+      ]);
+    } finally {
+      _loadingMore = false;
+    }
   }
 
   Future<ApiResult<Asset>> createAsset(CreateAssetInput input) async {

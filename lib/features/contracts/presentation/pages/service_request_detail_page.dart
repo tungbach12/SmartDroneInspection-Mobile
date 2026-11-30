@@ -532,51 +532,160 @@ class _ServiceRequestDetailPageState
 
                 if (req.occurrences.isNotEmpty) ...[
                   const SizedBox(height: 12),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            l10n.occurrencesTitle,
-                            style: Theme.of(context).textTheme.titleMedium
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            req.occurrences.any((o) => o.inspectionId != null)
-                                ? l10n.scheduleCrewAssignedGuidance
-                                : l10n.scheduleAwaitingCrewGuidance,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 8),
-                          for (final occ in req.occurrences)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text(
-                                l10n.occurrenceNumber(occ.occurrenceIndex),
+                  Builder(
+                    builder: (context) {
+                      final activeOccurrences = req.occurrences
+                          .where((o) => o.status.toUpperCase() != 'CANCELLED')
+                          .toList();
+                      final unassignedCount = activeOccurrences
+                          .where(
+                            (o) =>
+                                o.status.toUpperCase() == 'PENDING_ASSIGNMENT',
+                          )
+                          .length;
+                      final paymentDueCount = activeOccurrences
+                          .where(
+                            (o) =>
+                                (o.paymentStatus ?? '').toUpperCase() ==
+                                'PAYMENT_DUE',
+                          )
+                          .length;
+                      final assignedWithInspectionCount = activeOccurrences
+                          .where((o) => o.inspectionId != null)
+                          .length;
+
+                      final guidanceText = activeOccurrences.isEmpty
+                          ? l10n.scheduleAllCancelledGuidance
+                          : paymentDueCount > 0
+                          ? l10n.schedulePaymentDueGuidance
+                          : unassignedCount > 0 &&
+                                assignedWithInspectionCount == 0
+                          ? l10n.scheduleAwaitingCrewGuidance
+                          : unassignedCount > 0
+                          ? l10n.schedulePartialDispatchGuidance
+                          : l10n.scheduleCrewAssignedGuidance;
+
+                      return Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l10n.occurrencesTitle,
+                                style: Theme.of(context).textTheme.titleMedium
+                                    ?.copyWith(fontWeight: FontWeight.w700),
                               ),
-                              subtitle: Text(
-                                '${formatDateTimeShort(occ.plannedStartAt)} · ${occ.totalPrice != null ? formatVnd(occ.totalPrice) : l10n.pendingAssignment}',
+                              const SizedBox(height: 6),
+                              Text(
+                                guidanceText,
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
-                              trailing: occ.inspectionId != null
-                                  ? FilledButton.tonal(
-                                      onPressed: () => context.push(
-                                        '/inspections/${occ.inspectionId}',
+                              const SizedBox(height: 8),
+                              for (final occ in req.occurrences)
+                                Builder(
+                                  builder: (context) {
+                                    final occStatus = occ.status.toUpperCase();
+                                    final isCancelled =
+                                        occStatus == 'CANCELLED';
+                                    final isAssigned = occStatus == 'ASSIGNED';
+                                    final occPay = (occ.paymentStatus ?? '')
+                                        .toUpperCase();
+                                    final occLabel = isCancelled
+                                        ? l10n.occurrenceStatusCancelled
+                                        : isAssigned
+                                        ? l10n.occurrenceStatusAssigned
+                                        : l10n.pendingAssignment;
+
+                                    return Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 6,
                                       ),
-                                      child: Text(l10n.openInspection),
-                                    )
-                                  : StatusPill(
-                                      label: occ.status == 'PENDING_ASSIGNMENT'
-                                          ? l10n.pendingAssignment
-                                          : occ.status,
-                                      tone: statusToneForCode(occ.status),
-                                    ),
-                            ),
-                        ],
-                      ),
-                    ),
+                                      child: Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.center,
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  l10n.occurrenceNumber(
+                                                    occ.occurrenceIndex,
+                                                  ),
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  '${formatDateTimeShort(occ.plannedStartAt)} · ${occ.totalPrice != null ? formatVnd(occ.totalPrice) : l10n.pendingAssignment}',
+                                                  style: Theme.of(
+                                                    context,
+                                                  ).textTheme.bodySmall,
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Wrap(
+                                                  spacing: 6,
+                                                  runSpacing: 4,
+                                                  children: [
+                                                    StatusPill(
+                                                      label: occLabel,
+                                                      tone: statusToneForCode(
+                                                        occStatus,
+                                                      ),
+                                                    ),
+                                                    if (occPay == 'PAID' ||
+                                                        occPay ==
+                                                            'PAYMENT_DUE')
+                                                      StatusPill(
+                                                        label:
+                                                            localizedPaymentStatus(
+                                                              l10n,
+                                                              occPay,
+                                                            ),
+                                                        tone: statusToneForCode(
+                                                          occPay,
+                                                        ),
+                                                      ),
+                                                    if (occ.reportAcceptedAt !=
+                                                        null)
+                                                      StatusPill(
+                                                        label: l10n
+                                                            .reportAcceptedPill,
+                                                        tone:
+                                                            StatusTone.success,
+                                                      ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          if (!isCancelled &&
+                                              occ.inspectionId != null)
+                                            FilledButton.tonal(
+                                              key: Key(
+                                                'open-occurrence-inspection-${occ.id}',
+                                              ),
+                                              onPressed: () => context.push(
+                                                occ.reportAcceptedAt != null ||
+                                                        occPay == 'PAID'
+                                                    ? '/inspections/${occ.inspectionId}?tab=1'
+                                                    : '/inspections/${occ.inspectionId}',
+                                              ),
+                                              child: Text(l10n.openInspection),
+                                            ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ],
               ],

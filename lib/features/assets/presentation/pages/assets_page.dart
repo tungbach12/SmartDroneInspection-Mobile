@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
+import 'package:smart_drone_inspection/features/assets/domain/airspace_zones.dart';
 import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart';
 import 'package:smart_drone_inspection/features/assets/presentation/providers/asset_list_provider.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
@@ -146,14 +147,26 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                   );
                 }
 
+                final assetNotifier = ref.read(assetListProvider.notifier);
                 return RefreshIndicator(
-                  onRefresh: () =>
-                      ref.read(assetListProvider.notifier).refresh(),
+                  onRefresh: () => assetNotifier.refresh(),
                   child: ListView.separated(
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                    itemCount: filtered.length,
+                    itemCount:
+                        filtered.length + (assetNotifier.hasMore ? 1 : 0),
                     separatorBuilder: (_, _) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
+                      if (index >= filtered.length) {
+                        return Center(
+                          child: OutlinedButton(
+                            key: const Key('assets-load-more-btn'),
+                            onPressed: assetNotifier.loadingMore
+                                ? null
+                                : () => assetNotifier.loadMore(),
+                            child: Text(l10n.loadMore),
+                          ),
+                        );
+                      }
                       final asset = filtered[index];
                       return Card(
                         child: InkWell(
@@ -276,6 +289,8 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
   final _name = TextEditingController();
   final _code = TextEditingController();
   final _location = TextEditingController();
+  final _latitude = TextEditingController();
+  final _longitude = TextEditingController();
   final _description = TextEditingController();
   final _height = TextEditingController();
   final _area = TextEditingController();
@@ -288,14 +303,49 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
     _name.dispose();
     _code.dispose();
     _location.dispose();
+    _latitude.dispose();
+    _longitude.dispose();
     _description.dispose();
     _height.dispose();
     _area.dispose();
     super.dispose();
   }
 
+  (double?, double?, bool) _parsedCoordinates() {
+    final latText = _latitude.text.trim();
+    final lonText = _longitude.text.trim();
+    if (latText.isEmpty && lonText.isEmpty) {
+      return (null, null, true);
+    }
+    final lat = double.tryParse(latText);
+    final lon = double.tryParse(lonText);
+    if (lat == null ||
+        lon == null ||
+        lat < -90 ||
+        lat > 90 ||
+        lon < -180 ||
+        lon > 180) {
+      return (null, null, false);
+    }
+    return (lat, lon, true);
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate() || _selectedCategoryId == null) {
+      return;
+    }
+    final (lat, lon, coordsValid) = _parsedCoordinates();
+    if (!coordsValid) {
+      setState(() => _error = context.l10n.invalidCoordinatesError);
+      return;
+    }
+    final eval = evaluateAirspace(lat, lon);
+    if (eval != null && eval.isNoFly) {
+      setState(
+        () => _error = context.l10n.airspaceNoFlyBlocked(
+          eval.primaryMatch?.zone.name ?? '',
+        ),
+      );
       return;
     }
     setState(() {
@@ -310,6 +360,8 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
             code: _code.text.trim().toUpperCase(),
             categoryId: _selectedCategoryId!,
             locationText: _location.text.trim(),
+            latitude: lat,
+            longitude: lon,
             description: _description.text.trim().isEmpty
                 ? null
                 : _description.text.trim(),
@@ -407,6 +459,76 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
                 children: [
                   Expanded(
                     child: TextFormField(
+                      controller: _latitude,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: l10n.latitudeOptional,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextFormField(
+                      controller: _longitude,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                        signed: true,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: l10n.longitudeOptional,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Builder(
+                builder: (context) {
+                  final (lat, lon, valid) = _parsedCoordinates();
+                  final eval = valid ? evaluateAirspace(lat, lon) : null;
+                  if (eval == null) return const SizedBox.shrink();
+                  final tone = eval.isNoFly
+                      ? StatusTone.danger
+                      : eval.isRestricted
+                      ? StatusTone.warning
+                      : StatusTone.success;
+                  final (bg, fg) = statusColorsForTone(context, tone);
+                  final text = eval.isNoFly
+                      ? l10n.airspaceNoFlyBlocked(
+                          eval.primaryMatch?.zone.name ?? '',
+                        )
+                      : eval.isRestricted
+                      ? l10n.airspaceRestrictedWarning(
+                          eval.primaryMatch?.zone.name ?? '',
+                        )
+                      : l10n.airspaceClearNote;
+                  return Container(
+                    margin: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      text,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
                       controller: _height,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
@@ -443,9 +565,16 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: FilledButton(
-                      onPressed: _saving ? null : _submit,
-                      child: Text(_saving ? l10n.saving : l10n.save),
+                    child: Builder(
+                      builder: (context) {
+                        final (lat, lon, valid) = _parsedCoordinates();
+                        final eval = valid ? evaluateAirspace(lat, lon) : null;
+                        final noFly = eval?.isNoFly ?? false;
+                        return FilledButton(
+                          onPressed: _saving || noFly ? null : _submit,
+                          child: Text(_saving ? l10n.saving : l10n.save),
+                        );
+                      },
                     ),
                   ),
                 ],

@@ -1024,4 +1024,197 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get scheduleCrewAssignedGuidance =>
       'Crew assigned. Open any assigned occurrence below to track flight progress and review deliverables.';
+
+  @override
+  String get contractTotalLabel => 'Contract total';
+
+  @override
+  String depositPaidRateLabel(Object rate) {
+    return 'Deposit paid ($rate%)';
+  }
+
+  @override
+  String get requestReinspectionAction => 'Request Re-inspection';
+
+  @override
+  String get resetUnpaidOrderAction => 'Reset unpaid payment order';
+
+  @override
+  String get resetUnpaidOrderSuccess =>
+      'Previous unpaid payment order cleared. You can choose a payment method again.';
+
+  @override
+  String get paymentVerificationFailedNotice =>
+      'Payment verification failed. Your invoice remains unpaid — please retry below.';
+
+  @override
+  String get paymentSessionCancelledNotice =>
+      'The previous online payment session was cancelled or did not complete. Please select a payment method below to retry.';
+
+  @override
+  String get paymentConfirmingNotice =>
+      'Confirming payment with gateway… Pull to refresh if status has not updated yet.';
+
+  @override
+  String get enterClarificationReasonError =>
+      'Enter a reason before submitting.';
+
+  @override
+  String get reportPdfUnavailable => 'Report PDF is empty or unavailable.';
+
+  @override
+  String get paymentDocUnavailable =>
+      'Payment document PDF is empty or unavailable.';
+
+  @override
+  String get vnpayInvalidUrl =>
+      'VNPay checkout link is invalid. Please try again.';
+
+  @override
+  String get vnpayOpenFailed => 'Could not open the VNPay payment page.';
+
+  @override
+  String get advisoryNotApproval => 'Advisory — not an approval';
+
+  @override
+  String get flightOperationsSummaryTitle => 'Flight operations summary';
+
+  @override
+  String flightSessionsCompletedSummary(Object completed, Object total) {
+    return '$completed/$total sessions completed';
+  }
+
+  @override
+  String get reinspectionDeliverableBanner =>
+      'This is a re-inspection deliverable verifying confirmed target defects from the prior inspection.';
+
+  @override
+  String get inspectionCancelledNotice => 'This inspection has been cancelled.';
+
+  @override
+  String get inspectionAbortedNotice =>
+      'Field inspection was aborted before completion. Review the session notes or contact Management in order chat.';
+
+  @override
+  String get occurrenceStatusCancelled => 'Cancelled';
+
+  @override
+  String get occurrenceStatusAssigned => 'Assigned';
+
+  @override
+  String get reportAcceptedPill => 'Report accepted';
+
+  @override
+  String get scheduleAllCancelledGuidance =>
+      'All inspection flights in this request have been cancelled.';
+
+  @override
+  String get schedulePaymentDueGuidance =>
+      'Inspection deliverable(s) are ready for settlement. Open the relevant flight below or view Finance History to complete payment.';
+
+  @override
+  String get schedulePartialDispatchGuidance =>
+      'Some flights have been dispatched while remaining occurrences are still being scheduled by the Manager.';
+
+  @override
+  String get reinspectionRequestBanner =>
+      'Post-remediation re-inspection: locked to a one-time survey for the source inspection asset.';
+
+  @override
+  String get assetAlreadyHasActiveRequest =>
+      'This asset already has an active service request.';
+
+  @override
+  String get selectAssetSearchHint => 'Search active assets…';
+
+  @override
+  String get activeRequestTag => 'Active request';
+
+  @override
+  String get markAllReadAction => 'Mark all read';
+
+  @override
+  String get allNotificationsMarkedRead => 'All notifications marked as read.';
+
+  @override
+  String get searchNotificationsHint => 'Search notifications…';
+
+  @override
+  String unreadInspectionChatSection(Object count) {
+    return 'Unread inspection chat ($count)';
+  }
+
+  @override
+  String get loadMore => 'Load more';
+
+  @override
+  String get financeHistoryTitle => 'Payment & Finance History';
+
+  @override
+  String get financeHistorySubtitle =>
+      'Contract deposits, receipts, and flight settlements';
+
+  @override
+  String get contractDepositsSection => 'Contract deposits';
+
+  @override
+  String get flightSettlementsSection => 'Flight settlements';
+
+  @override
+  String get noFinanceHistoryYet => 'No payment or deposit records yet.';
+
+  @override
+  String get openContractAction => 'Open contract';
+
+  @override
+  String refundStatusLabel(Object status) {
+    return 'Refund: $status';
+  }
+
+  @override
+  String refundedAmountLabel(Object amount) {
+    return 'Refunded: $amount';
+  }
+
+  @override
+  String get documentTypeLabel => 'Document type';
+
+  @override
+  String get docTypeOwnership => 'Ownership certificate';
+
+  @override
+  String get docTypeInspectionHistory => 'Inspection history';
+
+  @override
+  String get docTypeMaintenanceRecord => 'Maintenance record';
+
+  @override
+  String get docTypeOther => 'Other document';
+
+  @override
+  String airspaceNoFlyBlocked(Object zone) {
+    return 'Coordinates fall inside a strict no-fly zone ($zone). Choose coordinates outside prohibited airspace.';
+  }
+
+  @override
+  String airspaceRestrictedWarning(Object zone) {
+    return 'Restricted airspace ($zone): a valid flight permit is required before operations (MSG28 advisory).';
+  }
+
+  @override
+  String get airspaceClearNote =>
+      'Outside published static no-fly/restricted zones (verify current NOTAM before flight).';
+
+  @override
+  String get editProfileAction => 'Edit profile';
+
+  @override
+  String get profileSavedSuccess => 'Profile updated.';
+
+  @override
+  String get avatarUrlOptional => 'Avatar URL (optional)';
+
+  @override
+  String get invalidCoordinatesError =>
+      'Enter both valid latitude (-90..90) and longitude (-180..180).';
 }

@@ -11,9 +11,11 @@ import 'package:smart_drone_inspection/features/auth/presentation/providers/sess
 import 'package:smart_drone_inspection/features/auth/presentation/register_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/contracts_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/create_service_request_page.dart';
+import 'package:smart_drone_inspection/features/contracts/presentation/pages/finance_history_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/order_chat_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/service_request_detail_page.dart';
 import 'package:smart_drone_inspection/features/dashboard/presentation/customer_dashboard_page.dart';
+import 'package:smart_drone_inspection/features/inspections/presentation/inspection_chat_page.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/inspection_detail_page.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/inspections_page.dart';
 import 'package:smart_drone_inspection/features/notifications/presentation/notifications_page.dart';
@@ -134,6 +136,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             _buildSmoothPage(state: state, child: const NotificationsPage()),
       ),
       GoRoute(
+        path: '/finance-history',
+        pageBuilder: (context, state) =>
+            _buildSmoothPage(state: state, child: const FinanceHistoryPage()),
+      ),
+      GoRoute(
         path: '/assets/:assetId',
         pageBuilder: (context, state) => _buildSmoothPage(
           state: state,
@@ -186,6 +193,15 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           );
         },
+      ),
+      GoRoute(
+        path: '/inspections/:inspectionId/chat',
+        pageBuilder: (context, state) => _buildSmoothPage(
+          state: state,
+          child: InspectionChatPage(
+            inspectionId: state.pathParameters['inspectionId']!,
+          ),
+        ),
       ),
       GoRoute(
         path: '/inspections/:inspectionId/settlement',

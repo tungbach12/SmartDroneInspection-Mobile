@@ -8,6 +8,7 @@ import 'package:smart_drone_inspection/core/localization/app_localizations_conte
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/assets/data/asset_repository.dart';
+import 'package:smart_drone_inspection/features/assets/domain/airspace_zones.dart';
 import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart';
 import 'package:smart_drone_inspection/features/assets/presentation/providers/asset_list_provider.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
@@ -29,8 +30,64 @@ class _AssetDetailPageState extends ConsumerState<AssetDetailPage> {
   Future<void> _uploadDocument() async {
     final l10n = context.l10n;
     final file = await FilePicker.pickFile();
-    if (file == null) return;
+    if (file == null || !mounted) return;
     final bytes = await file.readAsBytes();
+    if (!mounted) return;
+
+    final lower = file.name.toLowerCase();
+    final isImage =
+        lower.endsWith('.png') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.webp');
+
+    var selectedType = 'OWNERSHIP';
+    if (!isImage) {
+      final pickedType = await showDialog<String>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: Text(l10n.uploadDocument),
+            content: DropdownButtonFormField<String>(
+              initialValue: selectedType,
+              decoration: InputDecoration(labelText: l10n.documentTypeLabel),
+              items: [
+                DropdownMenuItem(
+                  value: 'OWNERSHIP',
+                  child: Text(l10n.docTypeOwnership),
+                ),
+                DropdownMenuItem(
+                  value: 'INSPECTION_HISTORY',
+                  child: Text(l10n.docTypeInspectionHistory),
+                ),
+                DropdownMenuItem(
+                  value: 'MAINTENANCE_RECORD',
+                  child: Text(l10n.docTypeMaintenanceRecord),
+                ),
+                DropdownMenuItem(value: 'OTHER', child: Text(l10n.docTypeOther)),
+              ],
+              onChanged: (v) {
+                if (v != null) setDialogState(() => selectedType = v);
+              },
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: Text(l10n.cancel),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, selectedType),
+                child: Text(l10n.confirm),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (pickedType == null || !mounted) return;
+      selectedType = pickedType;
+    } else {
+      selectedType = 'ASSET_PHOTO';
+    }
 
     setState(() => _busy = true);
     final res = await ref
@@ -40,6 +97,7 @@ class _AssetDetailPageState extends ConsumerState<AssetDetailPage> {
           bytes: bytes,
           filePath: kIsWeb ? null : file.path,
           fileName: file.name,
+          documentType: selectedType,
         );
     if (!mounted) return;
     setState(() => _busy = false);
@@ -153,65 +211,171 @@ class _AssetDetailPageState extends ConsumerState<AssetDetailPage> {
   }
 
   Future<void> _editAsset(Asset asset) async {
+    final l10n = context.l10n;
     final nameCtrl = TextEditingController(text: asset.name);
     final locCtrl = TextEditingController(
       text: formatLocationDisplay(asset.locationText),
     );
+    final latCtrl = TextEditingController(
+      text: asset.latitude != null ? asset.latitude!.toString() : '',
+    );
+    final lonCtrl = TextEditingController(
+      text: asset.longitude != null ? asset.longitude!.toString() : '',
+    );
     final descCtrl = TextEditingController(text: asset.description ?? '');
+
+    (double?, double?, bool) parseCoords() {
+      final lt = latCtrl.text.trim();
+      final ln = lonCtrl.text.trim();
+      if (lt.isEmpty && ln.isEmpty) return (null, null, true);
+      final lat = double.tryParse(lt);
+      final lon = double.tryParse(ln);
+      if (lat == null ||
+          lon == null ||
+          lat < -90 ||
+          lat > 90 ||
+          lon < -180 ||
+          lon > 180) {
+        return (null, null, false);
+      }
+      return (lat, lon, true);
+    }
 
     final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(context.l10n.editAsset),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: InputDecoration(labelText: context.l10n.assetName),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          final (lat, lon, validCoords) = parseCoords();
+          final eval = validCoords ? evaluateAirspace(lat, lon) : null;
+          final isNoFly = eval?.isNoFly ?? false;
+
+          return AlertDialog(
+            title: Text(l10n.editAsset),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: InputDecoration(labelText: l10n.assetName),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: locCtrl,
+                    decoration: InputDecoration(labelText: l10n.assetLocation),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: latCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
+                          onChanged: (_) => setDialogState(() {}),
+                          decoration: InputDecoration(
+                            labelText: l10n.latitudeOptional,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: lonCtrl,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                            signed: true,
+                          ),
+                          onChanged: (_) => setDialogState(() {}),
+                          decoration: InputDecoration(
+                            labelText: l10n.longitudeOptional,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (!validCoords) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      l10n.invalidCoordinatesError,
+                      style: TextStyle(
+                        color: Theme.of(ctx).colorScheme.error,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ] else if (eval != null &&
+                      (eval.isNoFly || eval.isRestricted)) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      eval.isNoFly
+                          ? l10n.airspaceNoFlyBlocked(
+                              eval.primaryMatch?.zone.name ?? '',
+                            )
+                          : l10n.airspaceRestrictedWarning(
+                              eval.primaryMatch?.zone.name ?? '',
+                            ),
+                      style: TextStyle(
+                        color: eval.isNoFly
+                            ? Theme.of(ctx).colorScheme.error
+                            : const Color(0xFFB45309),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                      labelText: l10n.assetDescription,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: locCtrl,
-                decoration: InputDecoration(
-                  labelText: context.l10n.assetLocation,
-                ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(l10n.cancel),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: descCtrl,
-                maxLines: 2,
-                decoration: InputDecoration(
-                  labelText: context.l10n.assetDescription,
-                ),
+              FilledButton(
+                onPressed: (!validCoords || isNoFly)
+                    ? null
+                    : () => Navigator.pop(ctx, true),
+                child: Text(l10n.save),
               ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(context.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(context.l10n.save),
-          ),
-        ],
+          );
+        },
       ),
     );
 
-    if (saved != true || !mounted) return;
+    final (nextLat, nextLon, validCoords) = parseCoords();
+    final nextName = nameCtrl.text.trim();
+    final nextLoc = locCtrl.text.trim();
+    final nextDesc = descCtrl.text.trim();
+    nameCtrl.dispose();
+    locCtrl.dispose();
+    latCtrl.dispose();
+    lonCtrl.dispose();
+    descCtrl.dispose();
+
+    if (saved != true || !validCoords || !mounted) return;
     setState(() => _busy = true);
     final res = await ref
         .read(assetListProvider.notifier)
         .updateAsset(
           asset.id,
           UpdateAssetInput(
-            name: nameCtrl.text.trim(),
-            locationText: locCtrl.text.trim(),
-            description: descCtrl.text.trim(),
+            name: nextName,
+            locationText: nextLoc,
+            latitude: nextLat,
+            longitude: nextLon,
+            clearCoordinates: nextLat == null || nextLon == null,
+            description: nextDesc,
           ),
         );
     if (!mounted) return;
@@ -283,6 +447,23 @@ class _AssetDetailPageState extends ConsumerState<AssetDetailPage> {
                         icon: Icons.place_outlined,
                         text: formatLocationDisplay(asset.locationText),
                       ),
+                      if (evaluateAirspace(asset.latitude, asset.longitude)
+                          case final eval?
+                          when eval.isNoFly || eval.isRestricted) ...[
+                        const SizedBox(height: 8),
+                        StatusPill(
+                          label: eval.isNoFly
+                              ? l10n.airspaceNoFlyBlocked(
+                                  eval.primaryMatch?.zone.code ?? '',
+                                )
+                              : l10n.airspaceRestrictedWarning(
+                                  eval.primaryMatch?.zone.code ?? '',
+                                ),
+                          tone: eval.isNoFly
+                              ? StatusTone.danger
+                              : StatusTone.warning,
+                        ),
+                      ],
                       if (asset.structureHeightMeters != null ||
                           asset.footprintAreaSquareMeters != null) ...[
                         const SizedBox(height: 6),

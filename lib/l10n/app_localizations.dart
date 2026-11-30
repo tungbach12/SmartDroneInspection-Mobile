@@ -1969,6 +1969,330 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Crew assigned. Open any assigned occurrence below to track flight progress and review deliverables.'**
   String get scheduleCrewAssignedGuidance;
+
+  /// No description provided for @contractTotalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Contract total'**
+  String get contractTotalLabel;
+
+  /// No description provided for @depositPaidRateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Deposit paid ({rate}%)'**
+  String depositPaidRateLabel(Object rate);
+
+  /// No description provided for @requestReinspectionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Request Re-inspection'**
+  String get requestReinspectionAction;
+
+  /// No description provided for @resetUnpaidOrderAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset unpaid payment order'**
+  String get resetUnpaidOrderAction;
+
+  /// No description provided for @resetUnpaidOrderSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous unpaid payment order cleared. You can choose a payment method again.'**
+  String get resetUnpaidOrderSuccess;
+
+  /// No description provided for @paymentVerificationFailedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment verification failed. Your invoice remains unpaid — please retry below.'**
+  String get paymentVerificationFailedNotice;
+
+  /// No description provided for @paymentSessionCancelledNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'The previous online payment session was cancelled or did not complete. Please select a payment method below to retry.'**
+  String get paymentSessionCancelledNotice;
+
+  /// No description provided for @paymentConfirmingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Confirming payment with gateway… Pull to refresh if status has not updated yet.'**
+  String get paymentConfirmingNotice;
+
+  /// No description provided for @enterClarificationReasonError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a reason before submitting.'**
+  String get enterClarificationReasonError;
+
+  /// No description provided for @reportPdfUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Report PDF is empty or unavailable.'**
+  String get reportPdfUnavailable;
+
+  /// No description provided for @paymentDocUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment document PDF is empty or unavailable.'**
+  String get paymentDocUnavailable;
+
+  /// No description provided for @vnpayInvalidUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'VNPay checkout link is invalid. Please try again.'**
+  String get vnpayInvalidUrl;
+
+  /// No description provided for @vnpayOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the VNPay payment page.'**
+  String get vnpayOpenFailed;
+
+  /// No description provided for @advisoryNotApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Advisory — not an approval'**
+  String get advisoryNotApproval;
+
+  /// No description provided for @flightOperationsSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight operations summary'**
+  String get flightOperationsSummaryTitle;
+
+  /// No description provided for @flightSessionsCompletedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{completed}/{total} sessions completed'**
+  String flightSessionsCompletedSummary(Object completed, Object total);
+
+  /// No description provided for @reinspectionDeliverableBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a re-inspection deliverable verifying confirmed target defects from the prior inspection.'**
+  String get reinspectionDeliverableBanner;
+
+  /// No description provided for @inspectionCancelledNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'This inspection has been cancelled.'**
+  String get inspectionCancelledNotice;
+
+  /// No description provided for @inspectionAbortedNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Field inspection was aborted before completion. Review the session notes or contact Management in order chat.'**
+  String get inspectionAbortedNotice;
+
+  /// No description provided for @occurrenceStatusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get occurrenceStatusCancelled;
+
+  /// No description provided for @occurrenceStatusAssigned.
+  ///
+  /// In en, this message translates to:
+  /// **'Assigned'**
+  String get occurrenceStatusAssigned;
+
+  /// No description provided for @reportAcceptedPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Report accepted'**
+  String get reportAcceptedPill;
+
+  /// No description provided for @scheduleAllCancelledGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'All inspection flights in this request have been cancelled.'**
+  String get scheduleAllCancelledGuidance;
+
+  /// No description provided for @schedulePaymentDueGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspection deliverable(s) are ready for settlement. Open the relevant flight below or view Finance History to complete payment.'**
+  String get schedulePaymentDueGuidance;
+
+  /// No description provided for @schedulePartialDispatchGuidance.
+  ///
+  /// In en, this message translates to:
+  /// **'Some flights have been dispatched while remaining occurrences are still being scheduled by the Manager.'**
+  String get schedulePartialDispatchGuidance;
+
+  /// No description provided for @reinspectionRequestBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Post-remediation re-inspection: locked to a one-time survey for the source inspection asset.'**
+  String get reinspectionRequestBanner;
+
+  /// No description provided for @assetAlreadyHasActiveRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'This asset already has an active service request.'**
+  String get assetAlreadyHasActiveRequest;
+
+  /// No description provided for @selectAssetSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search active assets…'**
+  String get selectAssetSearchHint;
+
+  /// No description provided for @activeRequestTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Active request'**
+  String get activeRequestTag;
+
+  /// No description provided for @markAllReadAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get markAllReadAction;
+
+  /// No description provided for @allNotificationsMarkedRead.
+  ///
+  /// In en, this message translates to:
+  /// **'All notifications marked as read.'**
+  String get allNotificationsMarkedRead;
+
+  /// No description provided for @searchNotificationsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search notifications…'**
+  String get searchNotificationsHint;
+
+  /// No description provided for @unreadInspectionChatSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Unread inspection chat ({count})'**
+  String unreadInspectionChatSection(Object count);
+
+  /// No description provided for @loadMore.
+  ///
+  /// In en, this message translates to:
+  /// **'Load more'**
+  String get loadMore;
+
+  /// No description provided for @financeHistoryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment & Finance History'**
+  String get financeHistoryTitle;
+
+  /// No description provided for @financeHistorySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Contract deposits, receipts, and flight settlements'**
+  String get financeHistorySubtitle;
+
+  /// No description provided for @contractDepositsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Contract deposits'**
+  String get contractDepositsSection;
+
+  /// No description provided for @flightSettlementsSection.
+  ///
+  /// In en, this message translates to:
+  /// **'Flight settlements'**
+  String get flightSettlementsSection;
+
+  /// No description provided for @noFinanceHistoryYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No payment or deposit records yet.'**
+  String get noFinanceHistoryYet;
+
+  /// No description provided for @openContractAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open contract'**
+  String get openContractAction;
+
+  /// No description provided for @refundStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Refund: {status}'**
+  String refundStatusLabel(Object status);
+
+  /// No description provided for @refundedAmountLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Refunded: {amount}'**
+  String refundedAmountLabel(Object amount);
+
+  /// No description provided for @documentTypeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Document type'**
+  String get documentTypeLabel;
+
+  /// No description provided for @docTypeOwnership.
+  ///
+  /// In en, this message translates to:
+  /// **'Ownership certificate'**
+  String get docTypeOwnership;
+
+  /// No description provided for @docTypeInspectionHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspection history'**
+  String get docTypeInspectionHistory;
+
+  /// No description provided for @docTypeMaintenanceRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Maintenance record'**
+  String get docTypeMaintenanceRecord;
+
+  /// No description provided for @docTypeOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other document'**
+  String get docTypeOther;
+
+  /// No description provided for @airspaceNoFlyBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Coordinates fall inside a strict no-fly zone ({zone}). Choose coordinates outside prohibited airspace.'**
+  String airspaceNoFlyBlocked(Object zone);
+
+  /// No description provided for @airspaceRestrictedWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Restricted airspace ({zone}): a valid flight permit is required before operations (MSG28 advisory).'**
+  String airspaceRestrictedWarning(Object zone);
+
+  /// No description provided for @airspaceClearNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Outside published static no-fly/restricted zones (verify current NOTAM before flight).'**
+  String get airspaceClearNote;
+
+  /// No description provided for @editProfileAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit profile'**
+  String get editProfileAction;
+
+  /// No description provided for @profileSavedSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Profile updated.'**
+  String get profileSavedSuccess;
+
+  /// No description provided for @avatarUrlOptional.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar URL (optional)'**
+  String get avatarUrlOptional;
+
+  /// No description provided for @invalidCoordinatesError.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter both valid latitude (-90..90) and longitude (-180..180).'**
+  String get invalidCoordinatesError;
 }
 
 class _AppLocalizationsDelegate

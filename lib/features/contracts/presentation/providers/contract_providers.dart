@@ -4,6 +4,7 @@ import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/providers/session_provider.dart';
 import 'package:smart_drone_inspection/features/contracts/data/contract_repository.dart';
+import 'package:smart_drone_inspection/features/contracts/domain/models/finance_history.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
 
 class ServiceRequestsNotifier extends AsyncNotifier<List<ServiceRequest>> {
@@ -78,3 +79,14 @@ final unreadContractMessagesCountProvider = Provider<int>((ref) {
   }
   return total;
 });
+
+final customerFinanceHistoryProvider =
+    FutureProvider.family<CustomerFinanceHistoryPage, int>((ref, page) async {
+      final res = await ref
+          .read(contractRepositoryProvider)
+          .getCustomerFinanceHistory(page: page, size: 20);
+      return switch (res) {
+        ApiSuccess(:final data) => data,
+        ApiError(:final failure) => throw ApiFailureException(failure),
+      };
+    });

@@ -124,6 +124,37 @@ class AuthNotifier extends AsyncNotifier<AuthSession> {
     return result;
   }
 
+  Future<ApiResult<void>> updateProfile({
+    required String fullName,
+    String? phoneNumber,
+    String? avatarUrl,
+  }) async {
+    final repo = ref.read(authRepositoryProvider);
+    final res = await repo.updateProfile(
+      fullName: fullName,
+      phoneNumber: phoneNumber,
+    );
+    switch (res) {
+      case ApiSuccess(:final data):
+        var updatedUser = data;
+        if (avatarUrl != null &&
+            avatarUrl.trim() != (data.avatarUrl ?? '').trim()) {
+          final avatarRes = await repo.updateAvatar(avatarUrl.trim());
+          switch (avatarRes) {
+            case ApiSuccess(:final data):
+              updatedUser = data;
+            case ApiError(:final failure):
+              state = AsyncData<AuthSession>(AuthSession.authenticated(data));
+              return ApiResult.failure(failure);
+          }
+        }
+        state = AsyncData<AuthSession>(AuthSession.authenticated(updatedUser));
+        return const ApiResult.success(null);
+      case ApiError(:final failure):
+        return ApiResult.failure(failure);
+    }
+  }
+
   Future<ApiResult<void>> logoutAll() async {
     final result = await ref.read(authRepositoryProvider).logoutAll();
     if (result is ApiSuccess<void>) {
