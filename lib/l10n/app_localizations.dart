@@ -1262,18 +1262,6 @@ abstract class AppLocalizations {
   /// **'Service invoice'**
   String get serviceInvoiceTitle;
 
-  /// No description provided for @preVatBase.
-  ///
-  /// In en, this message translates to:
-  /// **'Pre-VAT base'**
-  String get preVatBase;
-
-  /// No description provided for @vatLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'VAT ({rate}%)'**
-  String vatLabel(Object rate);
-
   /// No description provided for @amountToPay.
   ///
   /// In en, this message translates to:

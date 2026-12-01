@@ -110,9 +110,6 @@ void main() {
                   'paid': false,
                   'paymentStatus': 'PAYMENT_DUE',
                   'amount': 11000000,
-                  'serviceBaseAmount': 10000000,
-                  'vatRate': 10,
-                  'vatAmount': 1000000,
                 },
               ),
             );
@@ -221,7 +218,10 @@ void main() {
 
     final paymentStatus = await repository.getReportPaymentStatus('insp-1');
     expect(paymentStatus, isA<ApiSuccess<ReportPaymentStatus>>());
-    expect((paymentStatus as ApiSuccess<ReportPaymentStatus>).data.vatRate, 10);
+    expect(
+      (paymentStatus as ApiSuccess<ReportPaymentStatus>).data.amount,
+      11000000,
+    );
 
     final sepay = await repository.createSepayPaymentLink('insp-1');
     expect((sepay as ApiSuccess<SepayCheckoutDetails>).data.orderCode, 998877);

@@ -214,9 +214,6 @@ void main() {
           paid: false,
           paymentStatus: 'PAYMENT_DUE',
           amount: 11000000,
-          serviceBaseAmount: 10000000,
-          vatRate: 10,
-          vatAmount: 1000000,
         ),
       );
       const aiSummary = ReportAiSummary(
@@ -610,7 +607,9 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.scrollUntilVisible(
-        find.textContaining('All inspection flights in this request have been cancelled'),
+        find.textContaining(
+          'All inspection flights in this request have been cancelled',
+        ),
         200,
         scrollable: find.descendant(
           of: find.byType(ListView),
@@ -763,10 +762,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const Key('inspection-halted-banner')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const Key('inspection-halted-banner')), findsOneWidget);
       expect(find.textContaining('Soft deleted crack'), findsNothing);
 
       await tester.tap(find.text('Report'));
@@ -779,10 +775,7 @@ void main() {
 
       await tester.tap(find.text('Settlement'));
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const Key('request-reinspection-btn')),
-        findsNothing,
-      );
+      expect(find.byKey(const Key('request-reinspection-btn')), findsNothing);
     },
   );
 
@@ -821,7 +814,8 @@ void main() {
 
       await tester.pumpWidget(
         _wrapApp(const FinanceHistoryPage(), [
-          customerFinanceHistoryProvider(0).overrideWith((ref) async => pageData),
+          customerFinanceHistoryProvider(0)
+              .overrideWith((ref) async => pageData),
         ]),
       );
       await tester.pumpAndSettle();

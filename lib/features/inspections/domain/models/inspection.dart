@@ -335,9 +335,6 @@ class ReportPaymentStatus {
     this.orderCode,
     this.amount,
     this.checkoutUrl,
-    this.serviceBaseAmount,
-    this.vatRate,
-    this.vatAmount,
     this.paymentMethod,
     this.paymentReference,
     this.paymentDueAt,
@@ -355,9 +352,6 @@ class ReportPaymentStatus {
       orderCode: (json['orderCode'] as num?)?.toInt(),
       amount: (json['amount'] as num?)?.toDouble(),
       checkoutUrl: json['checkoutUrl'] as String?,
-      serviceBaseAmount: (json['serviceBaseAmount'] as num?)?.toDouble(),
-      vatRate: (json['vatRate'] as num?)?.toDouble(),
-      vatAmount: (json['vatAmount'] as num?)?.toDouble(),
       paymentMethod: json['paymentMethod'] as String?,
       paymentReference: json['paymentReference'] as String?,
       paymentDueAt: json['paymentDueAt'] as String?,
@@ -374,9 +368,6 @@ class ReportPaymentStatus {
   final int? orderCode;
   final double? amount;
   final String? checkoutUrl;
-  final double? serviceBaseAmount;
-  final double? vatRate;
-  final double? vatAmount;
   final String? paymentMethod;
   final String? paymentReference;
   final String? paymentDueAt;
