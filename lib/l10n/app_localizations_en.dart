@@ -636,14 +636,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get serviceInvoiceTitle => 'Service invoice';
 
   @override
-  String get preVatBase => 'Pre-VAT base';
-
-  @override
-  String vatLabel(Object rate) {
-    return 'VAT ($rate%)';
-  }
-
-  @override
   String get amountToPay => 'Amount due';
 
   @override

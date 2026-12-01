@@ -640,14 +640,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get serviceInvoiceTitle => 'Hóa đơn dịch vụ';
 
   @override
-  String get preVatBase => 'Giá trước VAT';
-
-  @override
-  String vatLabel(Object rate) {
-    return 'Thuế VAT ($rate%)';
-  }
-
-  @override
   String get amountToPay => 'Số tiền cần thanh toán';
 
   @override
