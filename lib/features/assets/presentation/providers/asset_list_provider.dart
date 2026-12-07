@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smart_drone_inspection/core/network/api_failure.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/features/assets/data/asset_repository.dart';
+import 'package:smart_drone_inspection/features/assets/domain/airspace_zones.dart';
 import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart';
 
 class AssetListNotifier extends AsyncNotifier<List<Asset>> {
@@ -126,3 +129,125 @@ final assetDocumentsProvider =
         ApiError(:final failure) => throw ApiFailureException(failure),
       };
     });
+
+class AirspaceEvalQuery {
+  AirspaceEvalQuery({
+    this.latitude,
+    this.longitude,
+    List<GeoPointDto> boundaryPolygon = const <GeoPointDto>[],
+  }) : boundaryPolygon = List.unmodifiable(boundaryPolygon),
+       _polyKey = boundaryPolygon
+           .map(
+             (p) =>
+                 '${p.latitude.toStringAsFixed(6)},${p.longitude.toStringAsFixed(6)}',
+           )
+           .join(';');
+
+  final double? latitude;
+  final double? longitude;
+  final List<GeoPointDto> boundaryPolygon;
+  final String _polyKey;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AirspaceEvalQuery &&
+          runtimeType == other.runtimeType &&
+          latitude == other.latitude &&
+          longitude == other.longitude &&
+          _polyKey == other._polyKey;
+
+  @override
+  int get hashCode => Object.hash(latitude, longitude, _polyKey);
+}
+
+final remoteAirspaceEvalProvider =
+    FutureProvider.family<AirspaceEvaluationResult?, AirspaceEvalQuery>((
+      ref,
+      query,
+    ) {
+      return ref
+          .read(assetRepositoryProvider)
+          .evaluateAirspaceRemote(
+            latitude: query.latitude,
+            longitude: query.longitude,
+            boundaryPolygon: query.boundaryPolygon,
+          );
+    });
+
+/// Debounces live coordinate/polygon evaluations in interactive forms/dialogs against `/airspace/evaluate`.
+class DebouncedAirspaceEvaluator {
+  DebouncedAirspaceEvaluator(this._repository);
+
+  final AssetRepository _repository;
+  Timer? _timer;
+  String? _cachedKey;
+  AirspaceEvaluationResult? _cachedResult;
+  String? _scheduledKey;
+  bool _disposed = false;
+
+  static String buildKey({
+    double? latitude,
+    double? longitude,
+    List<GeoPointDto> boundaryPolygon = const <GeoPointDto>[],
+  }) {
+    if (boundaryPolygon.length >= 3) {
+      final pts = boundaryPolygon
+          .map(
+            (p) =>
+                '${p.latitude.toStringAsFixed(6)},${p.longitude.toStringAsFixed(6)}',
+          )
+          .join(';');
+      return 'poly:$pts';
+    }
+    if (latitude != null && longitude != null) {
+      return 'pt:${latitude.toStringAsFixed(6)},${longitude.toStringAsFixed(6)}';
+    }
+    return '';
+  }
+
+  AirspaceEvaluationResult? resolveOrSchedule({
+    double? latitude,
+    double? longitude,
+    List<GeoPointDto> boundaryPolygon = const <GeoPointDto>[],
+    AirspaceEvaluationResult? fallback,
+    required void Function() onUpdated,
+  }) {
+    final key = buildKey(
+      latitude: latitude,
+      longitude: longitude,
+      boundaryPolygon: boundaryPolygon,
+    );
+    if (key.isEmpty) {
+      _timer?.cancel();
+      _scheduledKey = null;
+      return fallback;
+    }
+    if (_cachedKey == key && _cachedResult != null) {
+      return _cachedResult;
+    }
+    if (_scheduledKey != key) {
+      _timer?.cancel();
+      _scheduledKey = key;
+      final polySnapshot = List<GeoPointDto>.unmodifiable(boundaryPolygon);
+      _timer = Timer(const Duration(milliseconds: 220), () async {
+        if (_disposed || _scheduledKey != key) return;
+        final result = await _repository.evaluateAirspaceRemote(
+          latitude: latitude,
+          longitude: longitude,
+          boundaryPolygon: polySnapshot,
+        );
+        if (_disposed || _scheduledKey != key || result == null) return;
+        _cachedKey = key;
+        _cachedResult = result;
+        onUpdated();
+      });
+    }
+    return fallback;
+  }
+
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+  }
+}

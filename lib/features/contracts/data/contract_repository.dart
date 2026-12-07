@@ -233,11 +233,24 @@ class ContractRepository {
   Future<ApiResult<CustomerFinanceHistoryPage>> getCustomerFinanceHistory({
     int page = 0,
     int size = 20,
+    String? status,
+    String? method,
+    String? search,
   }) async {
     try {
+      final params = <String, dynamic>{'page': page, 'size': size};
+      if (status != null && status.isNotEmpty && status != 'ALL') {
+        params['status'] = status;
+      }
+      if (method != null && method.isNotEmpty && method != 'ALL') {
+        params['method'] = method;
+      }
+      if (search != null && search.trim().isNotEmpty) {
+        params['search'] = search.trim();
+      }
       final response = await _dio.get<Map<String, dynamic>>(
         '/contracts/requests/finance-history/customer',
-        queryParameters: {'page': page, 'size': size},
+        queryParameters: params,
       );
       return ApiResult.success(
         CustomerFinanceHistoryPage.fromJson(response.data!),

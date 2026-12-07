@@ -22,6 +22,15 @@ class FinanceHistoryPage extends ConsumerStatefulWidget {
 class _FinanceHistoryPageState extends ConsumerState<FinanceHistoryPage> {
   int _page = 0;
   bool _busy = false;
+  String _statusFilter = 'ALL';
+  String _methodFilter = 'ALL';
+  final _searchCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
 
   Future<void> _downloadDepositReceipt(CustomerDepositHistoryItem item) async {
     setState(() => _busy = true);
@@ -99,236 +108,384 @@ class _FinanceHistoryPageState extends ConsumerState<FinanceHistoryPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final historyAsync = ref.watch(customerFinanceHistoryProvider(_page));
+    final hasFilter =
+        _statusFilter != 'ALL' ||
+        _methodFilter != 'ALL' ||
+        _searchCtrl.text.trim().isNotEmpty;
+    final queryKey = (
+      page: _page,
+      status: _statusFilter,
+      method: _methodFilter,
+      search: _searchCtrl.text.trim().isEmpty ? null : _searchCtrl.text.trim(),
+    );
+    final historyAsync = hasFilter
+        ? ref.watch(customerFinanceHistoryFilteredProvider(queryKey))
+        : ref.watch(customerFinanceHistoryProvider(_page));
+    void invalidateActive() {
+      if (hasFilter) {
+        ref.invalidate(customerFinanceHistoryFilteredProvider(queryKey));
+      } else {
+        ref.invalidate(customerFinanceHistoryProvider(_page));
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.financeHistoryTitle)),
-      body: AsyncValueWidget<CustomerFinanceHistoryPage>(
-        value: historyAsync,
-        onRetry: () => ref.invalidate(customerFinanceHistoryProvider(_page)),
-        builder: (data) {
-          final deposits = data.contractDeposits;
-          final items = data.content;
-          if (deposits.isEmpty && items.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: () async =>
-                  ref.invalidate(customerFinanceHistoryProvider(_page)),
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  const SizedBox(height: 80),
-                  EmptyState(
-                    icon: Icons.receipt_long_outlined,
-                    title: l10n.noFinanceHistoryYet,
-                  ),
-                ],
-              ),
-            );
-          }
-
-          final hasPrev = _page > 0;
-          final hasNext = ((_page + 1) * data.size) < data.totalElements;
-
-          return RefreshIndicator(
-            onRefresh: () async =>
-                ref.invalidate(customerFinanceHistoryProvider(_page)),
-            child: ListView(
-              padding: const EdgeInsets.all(16),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: Column(
               children: [
-                if (deposits.isNotEmpty) ...[
-                  Text(
-                    l10n.contractDepositsSection,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                TextField(
+                  controller: _searchCtrl,
+                  decoration: InputDecoration(
+                    hintText: l10n.search,
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    isDense: true,
+                    suffixIcon: _searchCtrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded),
+                            onPressed: () {
+                              _searchCtrl.clear();
+                              setState(() => _page = 0);
+                            },
+                          )
+                        : null,
                   ),
-                  const SizedBox(height: 8),
-                  for (final dep in deposits) ...[
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    dep.assetName ??
-                                        dep.requestDescription ??
-                                        dep.requestId,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                ),
-                                Text(
-                                  formatVnd(dep.amount),
-                                  style: Theme.of(context).textTheme.titleSmall
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.primary,
-                                      ),
-                                ),
-                              ],
-                            ),
-                            if (dep.requestDescription != null &&
-                                dep.requestDescription!.trim().isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                dep.requestDescription!.trim(),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 6,
-                              children: [
-                                StatusPill(
-                                  label: dep.depositRate != null
-                                      ? l10n.depositSectionTitle(
-                                          dep.depositRate!.toStringAsFixed(0),
-                                        )
-                                      : l10n.depositPaidStatus,
-                                  tone: StatusTone.primary,
-                                ),
-                                StatusPill(
-                                  label: _methodLabel(dep.depositMethod),
-                                  tone: StatusTone.success,
-                                ),
-                              ],
-                            ),
-                            if (dep.reference != null &&
-                                dep.reference!.isNotEmpty) ...[
-                              const SizedBox(height: 6),
-                              Text(
-                                '${l10n.depositReceiptNumberLabel}: ${dep.reference}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                            if (dep.confirmedAt != null) ...[
-                              const SizedBox(height: 2),
-                              Text(
-                                formatDateTimeShort(dep.confirmedAt),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                OutlinedButton.icon(
-                                  onPressed: _busy
-                                      ? null
-                                      : () => _downloadDepositReceipt(dep),
-                                  icon: const Icon(
-                                    Icons.receipt_long_rounded,
-                                    size: 18,
-                                  ),
-                                  label: Text(l10n.downloadDepositReceipt),
-                                ),
-                                FilledButton.tonal(
-                                  onPressed: () =>
-                                      context.push('/requests/${dep.requestId}'),
-                                  child: Text(l10n.openContractAction),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                  const SizedBox(height: 12),
-                ],
-                if (items.isNotEmpty) ...[
-                  Text(
-                    l10n.flightSettlementsSection,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final row in items) ...[
-                    Card(
-                      child: ListTile(
-                        title: Text(
-                          '${row.assetName ?? l10n.occurrenceNumber(row.occurrenceIndex)} · #${row.occurrenceIndex}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (row.requestDescription != null &&
-                                row.requestDescription!.trim().isNotEmpty)
-                              Text(
-                                row.requestDescription!.trim(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${_methodLabel(row.paymentMethod)}${row.reference != null ? ' · ${row.reference}' : ''}',
-                            ),
-                            if (row.confirmedAt != null)
-                              Text(formatDateTimeShort(row.confirmedAt)),
-                          ],
-                        ),
-                        trailing: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              formatVnd(row.amount),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            StatusPill(
-                              label: localizedPaymentStatus(l10n, row.status),
-                              tone: statusToneForCode(row.status),
-                            ),
-                          ],
-                        ),
-                        onTap: () =>
-                            context.push('/requests/${row.requestId}'),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                  ],
-                ],
-                if (hasPrev || hasNext) ...[
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  onChanged: (_) => setState(() => _page = 0),
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
                     children: [
-                      if (hasPrev)
-                        OutlinedButton(
-                          onPressed: () => setState(() => _page -= 1),
-                          child: const Text('<'),
+                      for (final opt in [
+                        ('ALL', l10n.filterAll),
+                        ('PAID', 'PAID'),
+                        ('PAYMENT_DUE', 'DUE'),
+                        ('OVERDUE', 'OVERDUE'),
+                      ]) ...[
+                        FilterChip(
+                          selected: _statusFilter == opt.$1,
+                          label: Text(opt.$2),
+                          onSelected: (_) => setState(() {
+                            _statusFilter = opt.$1;
+                            _page = 0;
+                          }),
                         ),
-                      if (hasPrev && hasNext) const SizedBox(width: 12),
-                      if (hasNext)
-                        OutlinedButton(
-                          onPressed: () => setState(() => _page += 1),
-                          child: Text(l10n.loadMore),
+                        const SizedBox(width: 6),
+                      ],
+                      for (final m in ['SEPAY', 'VNPAY']) ...[
+                        FilterChip(
+                          selected: _methodFilter == m,
+                          label: Text(m),
+                          onSelected: (sel) => setState(() {
+                            _methodFilter = sel ? m : 'ALL';
+                            _page = 0;
+                          }),
                         ),
+                        const SizedBox(width: 6),
+                      ],
                     ],
                   ),
-                ],
+                ),
               ],
             ),
-          );
-        },
+          ),
+          Expanded(
+            child: AsyncValueWidget<CustomerFinanceHistoryPage>(
+              value: historyAsync,
+              onRetry: invalidateActive,
+              builder: (data) {
+                final deposits = data.contractDeposits;
+                final pending = data.pendingItems;
+                final items = data.content;
+                if (deposits.isEmpty && pending.isEmpty && items.isEmpty) {
+                  return RefreshIndicator(
+                    onRefresh: () async => invalidateActive(),
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        const SizedBox(height: 80),
+                        EmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: l10n.noFinanceHistoryYet,
+                        ),
+                      ],
+                    ),
+                  );
+                }
+
+                final hasPrev = _page > 0;
+                final hasNext = ((_page + 1) * data.size) < data.totalElements;
+
+                return RefreshIndicator(
+                  onRefresh: () async => invalidateActive(),
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      if (pending.isNotEmpty) ...[
+                        Text(
+                          'Pending / Due (${pending.length})',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final p in pending) ...[
+                          Card(
+                            child: ListTile(
+                              title: Text(
+                                '${p.assetName ?? l10n.occurrenceNumber(p.occurrenceIndex)} · #${p.occurrenceIndex}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              trailing: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    formatVnd(p.amount),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  StatusPill(
+                                    label: localizedPaymentStatus(
+                                      l10n,
+                                      p.status,
+                                    ),
+                                    tone: statusToneForCode(p.status),
+                                  ),
+                                ],
+                              ),
+                              onTap: () =>
+                                  context.push('/requests/${p.requestId}'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        const SizedBox(height: 12),
+                      ],
+                      if (deposits.isNotEmpty) ...[
+                        Text(
+                          l10n.contractDepositsSection,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final dep in deposits) ...[
+                          Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          dep.assetName ??
+                                              dep.requestDescription ??
+                                              dep.requestId,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .titleSmall
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                        ),
+                                      ),
+                                      Text(
+                                        formatVnd(dep.amount),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .titleSmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w800,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (dep.requestDescription != null &&
+                                      dep.requestDescription!
+                                          .trim()
+                                          .isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      dep.requestDescription!.trim(),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 6,
+                                    children: [
+                                      StatusPill(
+                                        label: dep.depositRate != null
+                                            ? l10n.depositSectionTitle(
+                                                dep.depositRate!
+                                                    .toStringAsFixed(0),
+                                              )
+                                            : l10n.depositPaidStatus,
+                                        tone: StatusTone.primary,
+                                      ),
+                                      StatusPill(
+                                        label: _methodLabel(dep.depositMethod),
+                                        tone: StatusTone.success,
+                                      ),
+                                    ],
+                                  ),
+                                  if (dep.reference != null &&
+                                      dep.reference!.isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '${l10n.depositReceiptNumberLabel}: ${dep.reference}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ],
+                                  if (dep.confirmedAt != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      formatDateTimeShort(dep.confirmedAt),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      OutlinedButton.icon(
+                                        onPressed: _busy
+                                            ? null
+                                            : () =>
+                                                  _downloadDepositReceipt(dep),
+                                        icon: const Icon(
+                                          Icons.receipt_long_rounded,
+                                          size: 18,
+                                        ),
+                                        label: Text(
+                                          l10n.downloadDepositReceipt,
+                                        ),
+                                      ),
+                                      FilledButton.tonal(
+                                        onPressed: () => context.push(
+                                          '/requests/${dep.requestId}',
+                                        ),
+                                        child: Text(l10n.openContractAction),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                        const SizedBox(height: 12),
+                      ],
+                      if (items.isNotEmpty) ...[
+                        Text(
+                          l10n.flightSettlementsSection,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final row in items) ...[
+                          Card(
+                            child: ListTile(
+                              title: Text(
+                                '${row.assetName ?? l10n.occurrenceNumber(row.occurrenceIndex)} · #${row.occurrenceIndex}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              subtitle: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (row.requestDescription != null &&
+                                      row.requestDescription!.trim().isNotEmpty)
+                                    Text(
+                                      row.requestDescription!.trim(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${_methodLabel(row.paymentMethod)}${row.reference != null ? ' · ${row.reference}' : ''}',
+                                  ),
+                                  if (row.confirmedAt != null)
+                                    Text(formatDateTimeShort(row.confirmedAt)),
+                                ],
+                              ),
+                              trailing: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text(
+                                    formatVnd(row.amount),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  StatusPill(
+                                    label: localizedPaymentStatus(
+                                      l10n,
+                                      row.status,
+                                    ),
+                                    tone: statusToneForCode(row.status),
+                                  ),
+                                ],
+                              ),
+                              onTap: () =>
+                                  context.push('/requests/${row.requestId}'),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                      if (hasPrev || hasNext) ...[
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (hasPrev)
+                              OutlinedButton(
+                                onPressed: () => setState(() => _page -= 1),
+                                child: const Text('<'),
+                              ),
+                            if (hasPrev && hasNext) const SizedBox(width: 12),
+                            if (hasNext)
+                              OutlinedButton(
+                                onPressed: () => setState(() => _page += 1),
+                                child: Text(l10n.loadMore),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

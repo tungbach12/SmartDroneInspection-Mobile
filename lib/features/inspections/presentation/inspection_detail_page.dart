@@ -396,9 +396,9 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
       case ApiSuccess(:final data):
         final uri = Uri.tryParse(data.checkoutUrl);
         if (uri == null || data.checkoutUrl.trim().isEmpty) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(context.l10n.vnpayInvalidUrl)),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(context.l10n.vnpayInvalidUrl)));
           return;
         }
         try {
@@ -903,7 +903,9 @@ class _TrackingTab extends StatelessWidget {
                             if (ev.locationDescription != null &&
                                 ev.locationDescription!.trim().isNotEmpty)
                               ev.locationDescription!.trim(),
-                            '${formatBytes(ev.sizeBytes)} · ${formatDateTimeShort(ev.createdAt)}',
+                            if (ev.latitude != null && ev.longitude != null)
+                              'GPS ${ev.latitude!.toStringAsFixed(6)}, ${ev.longitude!.toStringAsFixed(6)}',
+                            '${formatBytes(ev.sizeBytes)} · ${formatDateTimeShort(ev.captureTime ?? ev.createdAt)}',
                           ].join('\n'),
                         ),
                         trailing: const Icon(Icons.open_in_new_rounded),
@@ -974,6 +976,23 @@ class _TrackingTab extends StatelessWidget {
                                     TextSpan(text: note),
                                   ],
                                 ),
+                              ),
+                            ],
+                            if ((f.evidenceLatitude != null &&
+                                    f.evidenceLongitude != null) ||
+                                (f.evidenceCaptureTime != null &&
+                                    f.evidenceCaptureTime!.isNotEmpty)) ...[
+                              const SizedBox(height: 4),
+                              Text(
+                                [
+                                  if (f.evidenceLatitude != null &&
+                                      f.evidenceLongitude != null)
+                                    'GPS ${f.evidenceLatitude!.toStringAsFixed(6)}, ${f.evidenceLongitude!.toStringAsFixed(6)}',
+                                  if (f.evidenceCaptureTime != null &&
+                                      f.evidenceCaptureTime!.isNotEmpty)
+                                    formatDateTimeShort(f.evidenceCaptureTime!),
+                                ].join(' · '),
+                                style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ],
                           ],

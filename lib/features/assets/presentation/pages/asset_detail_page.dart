@@ -11,6 +11,7 @@ import 'package:smart_drone_inspection/features/assets/data/asset_repository.dar
 import 'package:smart_drone_inspection/features/assets/domain/airspace_zones.dart';
 import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart';
 import 'package:smart_drone_inspection/features/assets/presentation/providers/asset_list_provider.dart';
+import 'package:smart_drone_inspection/features/assets/presentation/widgets/polygon_preview_card.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
@@ -64,7 +65,10 @@ class _AssetDetailPageState extends ConsumerState<AssetDetailPage> {
                   value: 'MAINTENANCE_RECORD',
                   child: Text(l10n.docTypeMaintenanceRecord),
                 ),
-                DropdownMenuItem(value: 'OTHER', child: Text(l10n.docTypeOther)),
+                DropdownMenuItem(
+                  value: 'OTHER',
+                  child: Text(l10n.docTypeOther),
+                ),
               ],
               onChanged: (v) {
                 if (v != null) setDialogState(() => selectedType = v);
@@ -223,6 +227,10 @@ class _AssetDetailPageState extends ConsumerState<AssetDetailPage> {
       text: asset.longitude != null ? asset.longitude!.toString() : '',
     );
     final descCtrl = TextEditingController(text: asset.description ?? '');
+    final remoteEvaluator = DebouncedAirspaceEvaluator(
+      ref.read(assetRepositoryProvider),
+    );
+    var dialogOpen = true;
 
     (double?, double?, bool) parseCoords() {
       final lt = latCtrl.text.trim();
@@ -246,7 +254,19 @@ class _AssetDetailPageState extends ConsumerState<AssetDetailPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final (lat, lon, validCoords) = parseCoords();
-          final eval = validCoords ? evaluateAirspace(lat, lon) : null;
+          final localEval = validCoords ? evaluateAirspace(lat, lon) : null;
+          final eval = validCoords
+              ? remoteEvaluator.resolveOrSchedule(
+                  latitude: lat,
+                  longitude: lon,
+                  fallback: localEval,
+                  onUpdated: () {
+                    if (dialogOpen && ctx.mounted) {
+                      setDialogState(() {});
+                    }
+                  },
+                )
+              : null;
           final isNoFly = eval?.isNoFly ?? false;
 
           return AlertDialog(
@@ -353,6 +373,8 @@ class _AssetDetailPageState extends ConsumerState<AssetDetailPage> {
       ),
     );
 
+    dialogOpen = false;
+    remoteEvaluator.dispose();
     final (nextLat, nextLon, validCoords) = parseCoords();
     final nextName = nameCtrl.text.trim();
     final nextLoc = locCtrl.text.trim();
@@ -447,21 +469,79 @@ class _AssetDetailPageState extends ConsumerState<AssetDetailPage> {
                         icon: Icons.place_outlined,
                         text: formatLocationDisplay(asset.locationText),
                       ),
-                      if (evaluateAirspace(asset.latitude, asset.longitude)
-                          case final eval?
-                          when eval.isNoFly || eval.isRestricted) ...[
-                        const SizedBox(height: 8),
-                        StatusPill(
-                          label: eval.isNoFly
-                              ? l10n.airspaceNoFlyBlocked(
-                                  eval.primaryMatch?.zone.code ?? '',
-                                )
-                              : l10n.airspaceRestrictedWarning(
-                                  eval.primaryMatch?.zone.code ?? '',
-                                ),
-                          tone: eval.isNoFly
-                              ? StatusTone.danger
-                              : StatusTone.warning,
+                      Builder(
+                        builder: (context) {
+                          final hasPoly = asset.boundaryPolygon.length >= 3;
+                          final localEval = hasPoly
+                              ? evaluateAirspacePolygon(asset.boundaryPolygon)
+                              : evaluateAirspace(
+                                  asset.latitude,
+                                  asset.longitude,
+                                );
+                          final remoteEval =
+                              (hasPoly ||
+                                  (asset.latitude != null &&
+                                      asset.longitude != null))
+                              ? ref
+                                    .watch(
+                                      remoteAirspaceEvalProvider(
+                                        AirspaceEvalQuery(
+                                          latitude: asset.latitude,
+                                          longitude: asset.longitude,
+                                          boundaryPolygon:
+                                              asset.boundaryPolygon,
+                                        ),
+                                      ),
+                                    )
+                                    .value
+                              : null;
+                          final effectiveEval = remoteEval ?? localEval;
+                          if (effectiveEval == null ||
+                              (!effectiveEval.isNoFly &&
+                                  !effectiveEval.isRestricted)) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: StatusPill(
+                              label: effectiveEval.isNoFly
+                                  ? l10n.airspaceNoFlyBlocked(
+                                      effectiveEval.primaryMatch?.zone.code ??
+                                          '',
+                                    )
+                                  : l10n.airspaceRestrictedWarning(
+                                      effectiveEval.primaryMatch?.zone.code ??
+                                          '',
+                                    ),
+                              tone: effectiveEval.isNoFly
+                                  ? StatusTone.danger
+                                  : StatusTone.warning,
+                            ),
+                          );
+                        },
+                      ),
+                      if (asset.boundaryPolygon.length >= 3) ...[
+                        const SizedBox(height: 10),
+                        PolygonPreviewCard(
+                          points: asset.boundaryPolygon,
+                          isBlocked:
+                              (ref
+                                          .watch(
+                                            remoteAirspaceEvalProvider(
+                                              AirspaceEvalQuery(
+                                                latitude: asset.latitude,
+                                                longitude: asset.longitude,
+                                                boundaryPolygon:
+                                                    asset.boundaryPolygon,
+                                              ),
+                                            ),
+                                          )
+                                          .value ??
+                                      evaluateAirspacePolygon(
+                                        asset.boundaryPolygon,
+                                      ))
+                                  ?.isNoFly ??
+                              false,
                         ),
                       ],
                       if (asset.structureHeightMeters != null ||
