@@ -1,3 +1,5 @@
+import 'package:smart_drone_inspection/features/assets/domain/airspace_zones.dart';
+
 class Asset {
   const Asset({
     required this.id,
@@ -13,10 +15,12 @@ class Asset {
     this.inspectionItems = const <String>[],
     this.structureHeightMeters,
     this.footprintAreaSquareMeters,
+    this.boundaryPolygon = const <GeoPointDto>[],
   });
 
   factory Asset.fromJson(Map<String, dynamic> json) {
     final itemsRaw = json['inspectionItems'];
+    final polygonRaw = json['boundaryPolygon'];
     return Asset(
       id: json['id'] as String,
       code: (json['code'] ?? json['assetCode'] ?? '') as String,
@@ -35,6 +39,12 @@ class Asset {
           ?.toDouble(),
       footprintAreaSquareMeters: (json['footprintAreaSquareMeters'] as num?)
           ?.toDouble(),
+      boundaryPolygon: polygonRaw is List
+          ? polygonRaw
+                .whereType<Map>()
+                .map((e) => GeoPointDto.fromJson(Map<String, dynamic>.from(e)))
+                .toList()
+          : const <GeoPointDto>[],
     );
   }
 
@@ -51,6 +61,7 @@ class Asset {
   final List<String> inspectionItems;
   final double? structureHeightMeters;
   final double? footprintAreaSquareMeters;
+  final List<GeoPointDto> boundaryPolygon;
 
   bool get isActive => status.toUpperCase() == 'ACTIVE';
   bool get isRetired => status.toUpperCase() == 'RETIRED';
@@ -127,6 +138,7 @@ class CreateAssetInput {
     this.structureHeightMeters,
     this.footprintAreaSquareMeters,
     this.inspectionItems = const <String>[],
+    this.boundaryPolygon = const <GeoPointDto>[],
   });
 
   final String name;
@@ -139,6 +151,7 @@ class CreateAssetInput {
   final double? structureHeightMeters;
   final double? footprintAreaSquareMeters;
   final List<String> inspectionItems;
+  final List<GeoPointDto> boundaryPolygon;
 
   Map<String, dynamic> toJson() => {
     'name': name,
@@ -154,6 +167,8 @@ class CreateAssetInput {
     if (footprintAreaSquareMeters != null)
       'footprintAreaSquareMeters': footprintAreaSquareMeters,
     if (inspectionItems.isNotEmpty) 'inspectionItems': inspectionItems,
+    if (boundaryPolygon.length >= 3)
+      'boundaryPolygon': boundaryPolygon.map((e) => e.toJson()).toList(),
   };
 }
 
@@ -167,6 +182,8 @@ class UpdateAssetInput {
     this.structureHeightMeters,
     this.footprintAreaSquareMeters,
     this.clearCoordinates = false,
+    this.boundaryPolygon = const <GeoPointDto>[],
+    this.clearBoundaryPolygon = false,
   });
 
   final String? name;
@@ -177,6 +194,8 @@ class UpdateAssetInput {
   final double? structureHeightMeters;
   final double? footprintAreaSquareMeters;
   final bool clearCoordinates;
+  final List<GeoPointDto> boundaryPolygon;
+  final bool clearBoundaryPolygon;
 
   Map<String, dynamic> toJson() => {
     if (name != null) 'name': name,
@@ -189,6 +208,9 @@ class UpdateAssetInput {
       'structureHeightMeters': structureHeightMeters,
     if (footprintAreaSquareMeters != null)
       'footprintAreaSquareMeters': footprintAreaSquareMeters,
+    if (clearBoundaryPolygon) 'clearBoundaryPolygon': true,
+    if (boundaryPolygon.length >= 3)
+      'boundaryPolygon': boundaryPolygon.map((e) => e.toJson()).toList(),
   };
 }
 

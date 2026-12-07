@@ -30,6 +30,57 @@ class ServiceRequestMessage {
   final String? readAt;
 }
 
+class QuoteLineItem {
+  const QuoteLineItem({
+    required this.itemLabel,
+    required this.unitPriceVnd,
+    required this.quantity,
+    this.id,
+    this.lineTotalVnd,
+  });
+
+  factory QuoteLineItem.fromJson(Map<String, dynamic> json) {
+    return QuoteLineItem(
+      id: json['id'] as String?,
+      itemLabel: (json['itemLabel'] as String?) ?? '',
+      unitPriceVnd: (json['unitPriceVnd'] as num?)?.toDouble() ?? 0,
+      quantity: (json['quantity'] as num?)?.toInt() ?? 1,
+      lineTotalVnd: (json['lineTotalVnd'] as num?)?.toDouble(),
+    );
+  }
+
+  final String? id;
+  final String itemLabel;
+  final double unitPriceVnd;
+  final int quantity;
+  final double? lineTotalVnd;
+
+  double get resolvedTotal => lineTotalVnd ?? (unitPriceVnd * quantity);
+}
+
+class ServiceRequestAssetSummary {
+  const ServiceRequestAssetSummary({
+    required this.assetId,
+    this.assetName,
+    this.assetCode,
+    this.assetLocationText,
+  });
+
+  factory ServiceRequestAssetSummary.fromJson(Map<String, dynamic> json) {
+    return ServiceRequestAssetSummary(
+      assetId: (json['assetId'] as String?) ?? '',
+      assetName: json['assetName'] as String?,
+      assetCode: json['assetCode'] as String?,
+      assetLocationText: json['assetLocationText'] as String?,
+    );
+  }
+
+  final String assetId;
+  final String? assetName;
+  final String? assetCode;
+  final String? assetLocationText;
+}
+
 class ServiceRequestQuote {
   const ServiceRequestQuote({
     required this.id,
@@ -44,9 +95,11 @@ class ServiceRequestQuote {
     required this.updatedAt,
     this.currency,
     this.pricePerOccurrenceVnd,
+    this.lineItems = const <QuoteLineItem>[],
   });
 
   factory ServiceRequestQuote.fromJson(Map<String, dynamic> json) {
+    final itemsRaw = json['lineItems'];
     return ServiceRequestQuote(
       id: json['id'] as String,
       scopeSnapshot: (json['scopeSnapshot'] as String?) ?? '',
@@ -62,6 +115,15 @@ class ServiceRequestQuote {
       rowVersion: (json['rowVersion'] as num?)?.toInt() ?? 0,
       createdAt: (json['createdAt'] as String?) ?? '',
       updatedAt: (json['updatedAt'] as String?) ?? '',
+      lineItems: itemsRaw is List
+          ? itemsRaw
+                .map(
+                  (e) => QuoteLineItem.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
+          : const <QuoteLineItem>[],
     );
   }
 
@@ -77,6 +139,7 @@ class ServiceRequestQuote {
   final int rowVersion;
   final String createdAt;
   final String updatedAt;
+  final List<QuoteLineItem> lineItems;
 }
 
 class ServiceRequestOccurrence {
@@ -94,6 +157,9 @@ class ServiceRequestOccurrence {
     this.depositAllocatedAmount,
     this.paymentStatus,
     this.reportAcceptedAt,
+    this.assetId,
+    this.assetName,
+    this.assetCode,
   });
 
   factory ServiceRequestOccurrence.fromJson(Map<String, dynamic> json) {
@@ -112,6 +178,9 @@ class ServiceRequestOccurrence {
           ?.toDouble(),
       paymentStatus: json['paymentStatus'] as String?,
       reportAcceptedAt: json['reportAcceptedAt'] as String?,
+      assetId: json['assetId'] as String?,
+      assetName: json['assetName'] as String?,
+      assetCode: json['assetCode'] as String?,
     );
   }
 
@@ -128,6 +197,9 @@ class ServiceRequestOccurrence {
   final double? depositAllocatedAmount;
   final String? paymentStatus;
   final String? reportAcceptedAt;
+  final String? assetId;
+  final String? assetName;
+  final String? assetCode;
 }
 
 class ServiceRequest {
@@ -167,16 +239,32 @@ class ServiceRequest {
     this.currentQuote,
     this.occurrences = const <ServiceRequestOccurrence>[],
     this.messages = const <ServiceRequestMessage>[],
+    this.assetIds = const <String>[],
+    this.requestAssets = const <ServiceRequestAssetSummary>[],
   });
 
   factory ServiceRequest.fromJson(Map<String, dynamic> json) {
     final quoteRaw = json['currentQuote'];
     final occRaw = json['occurrences'];
     final msgRaw = json['messages'];
+    final assetIdsRaw = json['assetIds'];
+    final requestAssetsRaw = json['requestAssets'];
     return ServiceRequest(
       id: json['id'] as String,
       ownerCustomerId: (json['ownerCustomerId'] as String?) ?? '',
       assetId: (json['assetId'] as String?) ?? '',
+      assetIds: assetIdsRaw is List
+          ? assetIdsRaw.map((e) => e.toString()).toList()
+          : const <String>[],
+      requestAssets: requestAssetsRaw is List
+          ? requestAssetsRaw
+                .map(
+                  (e) => ServiceRequestAssetSummary.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
+          : const <ServiceRequestAssetSummary>[],
       description: (json['description'] as String?) ?? '',
       requestedFrom: (json['requestedFrom'] as String?) ?? '',
       requestedUntil: (json['requestedUntil'] as String?) ?? '',
@@ -265,6 +353,8 @@ class ServiceRequest {
   final ServiceRequestQuote? currentQuote;
   final List<ServiceRequestOccurrence> occurrences;
   final List<ServiceRequestMessage> messages;
+  final List<String> assetIds;
+  final List<ServiceRequestAssetSummary> requestAssets;
 
   /// Matches frontend `getEffectiveRequestStatus`: elevates OPEN -> ASSIGNED when
   /// occurrences are active, and marks CANCELLED when all occurrences are cancelled.
@@ -304,9 +394,13 @@ class ServiceRequest {
         currentQuote?.pricePerOccurrenceVnd ??
         currentQuote?.pricePerOccurrenceUsd ??
         0;
+    final buildingCount = requestAssets.isNotEmpty
+        ? requestAssets.length
+        : (assetIds.isNotEmpty ? assetIds.length : 1);
+    final cycles = requestType == 'RECURRING' ? (occurrenceCount ?? 1) : 1;
     final count = activeOccurrences.isNotEmpty
         ? activeOccurrences.length
-        : (requestType == 'RECURRING' ? (occurrenceCount ?? 1) : 1);
+        : cycles * buildingCount;
     return unit * count;
   }
 
@@ -328,6 +422,7 @@ class CreateServiceRequestInput {
     required this.assetId,
     required this.requestedFrom,
     required this.requestType,
+    this.assetIds = const <String>[],
     this.sourceInspectionId,
     this.description,
     this.requestedUntil,
@@ -340,6 +435,7 @@ class CreateServiceRequestInput {
   });
 
   final String assetId;
+  final List<String> assetIds;
   final String? sourceInspectionId;
   final String? description;
   final String requestedFrom;
@@ -354,6 +450,7 @@ class CreateServiceRequestInput {
 
   Map<String, dynamic> toJson() => {
     'assetId': assetId,
+    if (assetIds.isNotEmpty) 'assetIds': assetIds,
     if (sourceInspectionId != null && sourceInspectionId!.isNotEmpty)
       'sourceInspectionId': sourceInspectionId,
     if (description != null && description!.isNotEmpty)

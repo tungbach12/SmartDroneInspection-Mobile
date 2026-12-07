@@ -31,7 +31,7 @@ class _CreateServiceRequestPageState
   final _description = TextEditingController();
   final _occurrenceCount = TextEditingController(text: '3');
 
-  String? _selectedAssetId;
+  List<String> _selectedAssetIds = <String>[];
   String _requestType = 'ONE_TIME';
   int _recurrenceMonths = 3;
   String _windowStart = '08:00';
@@ -78,10 +78,11 @@ class _CreateServiceRequestPageState
       widget.initialAssetId!.trim().isNotEmpty;
 
   Future<void> _submit(int leadDays, Set<String> activeAssetIds) async {
-    if (!_formKey.currentState!.validate() || _selectedAssetId == null) {
+    if (!_formKey.currentState!.validate() || _selectedAssetIds.isEmpty) {
       return;
     }
-    if (!_isReinspection && activeAssetIds.contains(_selectedAssetId)) {
+    if (!_isReinspection &&
+        _selectedAssetIds.any((id) => activeAssetIds.contains(id))) {
       setState(() => _error = context.l10n.assetAlreadyHasActiveRequest);
       return;
     }
@@ -105,7 +106,8 @@ class _CreateServiceRequestPageState
         .read(serviceRequestsProvider.notifier)
         .createRequest(
           CreateServiceRequestInput(
-            assetId: _selectedAssetId!,
+            assetId: _selectedAssetIds.first,
+            assetIds: _selectedAssetIds,
             sourceInspectionId: widget.sourceInspectionId,
             description: _description.text.trim(),
             requestedFrom: _isoDate(effectiveDate),
@@ -142,96 +144,139 @@ class _CreateServiceRequestPageState
   ) async {
     final l10n = context.l10n;
     var query = '';
-    final chosen = await showModalBottomSheet<String>(
+    final chosen = await showModalBottomSheet<List<String>>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final q = query.trim().toLowerCase();
-          final matches = q.isEmpty
-              ? assets
-              : assets
-                    .where(
-                      (a) =>
-                          a.name.toLowerCase().contains(q) ||
-                          a.code.toLowerCase().contains(q) ||
-                          formatLocationDisplay(
-                            a.locationText,
-                          ).toLowerCase().contains(q),
-                    )
-                    .toList();
-          return DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.72,
-            minChildSize: 0.45,
-            maxChildSize: 0.92,
-            builder: (ctx, controller) => Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    l10n.selectAsset,
-                    style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    autofocus: false,
-                    onChanged: (val) => setSheetState(() => query = val),
-                    decoration: InputDecoration(
-                      hintText: l10n.selectAssetSearchHint,
-                      prefixIcon: const Icon(Icons.search_rounded),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView.separated(
-                      controller: controller,
-                      itemCount: matches.length,
-                      separatorBuilder: (_, _) => const Divider(height: 1),
-                      itemBuilder: (ctx, index) {
-                        final asset = matches[index];
-                        final hasActiveReq =
-                            !_isReinspection &&
-                            activeAssetIds.contains(asset.id);
-                        return ListTile(
-                          enabled: !hasActiveReq,
-                          selected: asset.id == _selectedAssetId,
-                          title: Text('${asset.name} (${asset.code})'),
-                          subtitle: Text(
-                            formatLocationDisplay(asset.locationText),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+      builder: (ctx) {
+        final draftIds = Set<String>.from(_selectedAssetIds);
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final q = query.trim().toLowerCase();
+            final matches = q.isEmpty
+                ? assets
+                : assets
+                      .where(
+                        (a) =>
+                            a.name.toLowerCase().contains(q) ||
+                            a.code.toLowerCase().contains(q) ||
+                            formatLocationDisplay(a.locationText)
+                                .toLowerCase()
+                                .contains(q),
+                      )
+                      .toList();
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.72,
+              minChildSize: 0.45,
+              maxChildSize: 0.92,
+              builder: (ctx, controller) => Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.selectAsset,
+                            style: Theme.of(ctx).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
-                          trailing: hasActiveReq
-                              ? Chip(
-                                  label: Text(
-                                    l10n.activeRequestTag,
-                                    style: const TextStyle(fontSize: 11),
-                                  ),
-                                )
-                              : asset.id == _selectedAssetId
-                              ? const Icon(Icons.check_circle_rounded)
-                              : null,
-                          onTap: hasActiveReq
-                              ? null
-                              : () => Navigator.of(ctx).pop(asset.id),
-                        );
-                      },
+                        ),
+                        if (!_isReinspection)
+                          FilledButton.tonal(
+                            onPressed: draftIds.isEmpty
+                                ? null
+                                : () =>
+                                      Navigator.of(ctx).pop(draftIds.toList()),
+                            child: Text('OK (${draftIds.length})'),
+                          ),
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 10),
+                    TextField(
+                      autofocus: false,
+                      onChanged: (val) => setSheetState(() => query = val),
+                      decoration: InputDecoration(
+                        hintText: l10n.selectAssetSearchHint,
+                        prefixIcon: const Icon(Icons.search_rounded),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Expanded(
+                      child: ListView.separated(
+                        controller: controller,
+                        itemCount: matches.length,
+                        separatorBuilder: (_, _) => const Divider(height: 1),
+                        itemBuilder: (ctx, index) {
+                          final asset = matches[index];
+                          final hasActiveReq =
+                              !_isReinspection &&
+                              activeAssetIds.contains(asset.id);
+                          final isSelected = draftIds.contains(asset.id);
+                          return ListTile(
+                            enabled: !hasActiveReq,
+                            selected: isSelected,
+                            leading: !_isReinspection
+                                ? Checkbox(
+                                    value: isSelected,
+                                    onChanged: hasActiveReq
+                                        ? null
+                                        : (_) => setSheetState(() {
+                                            if (isSelected) {
+                                              draftIds.remove(asset.id);
+                                            } else {
+                                              draftIds.add(asset.id);
+                                            }
+                                          }),
+                                  )
+                                : null,
+                            title: Text('${asset.name} (${asset.code})'),
+                            subtitle: Text(
+                              formatLocationDisplay(asset.locationText),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            trailing: hasActiveReq
+                                ? Chip(
+                                    label: Text(
+                                      l10n.activeRequestTag,
+                                      style: const TextStyle(fontSize: 11),
+                                    ),
+                                  )
+                                : _isReinspection && isSelected
+                                ? const Icon(Icons.check_circle_rounded)
+                                : null,
+                            onTap: hasActiveReq
+                                ? null
+                                : () {
+                                    if (_isReinspection) {
+                                      Navigator.of(ctx).pop([asset.id]);
+                                      return;
+                                    }
+                                    setSheetState(() {
+                                      if (isSelected) {
+                                        draftIds.remove(asset.id);
+                                      } else {
+                                        draftIds.add(asset.id);
+                                      }
+                                    });
+                                  },
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
-      ),
+            );
+          },
+        );
+      },
     );
-    if (chosen != null && mounted) {
-      setState(() => _selectedAssetId = chosen);
+    if (chosen != null && chosen.isNotEmpty && mounted) {
+      setState(() => _selectedAssetIds = chosen);
     }
   }
 
@@ -245,28 +290,29 @@ class _CreateServiceRequestPageState
         ref.watch(serviceRequestsProvider).value ?? const <ServiceRequest>[];
     final activeAssetIds = {
       for (final req in requests)
-        if (req.effectiveStatus.toUpperCase() != 'CANCELLED') req.assetId,
+        if (req.effectiveStatus.toUpperCase() != 'CANCELLED') ...[
+          if (req.assetId.isNotEmpty) req.assetId,
+          ...req.assetIds,
+        ],
     };
 
-    if (_selectedAssetId == null && assets.isNotEmpty) {
+    if (_selectedAssetIds.isEmpty && assets.isNotEmpty) {
       final preferred = widget.initialAssetId;
       if (preferred != null && assets.any((a) => a.id == preferred)) {
-        _selectedAssetId = preferred;
+        _selectedAssetIds = [preferred];
       } else {
         final available = assets.where((a) => !activeAssetIds.contains(a.id));
-        _selectedAssetId = available.isNotEmpty
-            ? available.first.id
-            : assets.first.id;
+        _selectedAssetIds = available.isNotEmpty
+            ? [available.first.id]
+            : [assets.first.id];
       }
     }
-    final selectedAsset = assets.cast<Asset?>().firstWhere(
-      (a) => a?.id == _selectedAssetId,
-      orElse: () => null,
-    );
+    final selectedAssets = assets
+        .where((a) => _selectedAssetIds.contains(a.id))
+        .toList();
     final selectedAssetBlocked =
         !_isReinspection &&
-        _selectedAssetId != null &&
-        activeAssetIds.contains(_selectedAssetId);
+        _selectedAssetIds.any((id) => activeAssetIds.contains(id));
 
     final leadDays =
         ref.watch(serviceRequestLeadDaysProvider).value ??
@@ -314,9 +360,9 @@ class _CreateServiceRequestPageState
                               padding: const EdgeInsets.all(12),
                               margin: const EdgeInsets.only(bottom: 12),
                               decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.primaryContainer,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .primaryContainer,
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -330,9 +376,8 @@ class _CreateServiceRequestPageState
                               padding: const EdgeInsets.all(12),
                               margin: const EdgeInsets.only(bottom: 12),
                               decoration: BoxDecoration(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.error.withValues(alpha: 0.1),
+                                color: Theme.of(context).colorScheme.error
+                                    .withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -360,14 +405,39 @@ class _CreateServiceRequestPageState
                                     : null,
                               ),
                               child: Text(
-                                selectedAsset != null
-                                    ? '${selectedAsset.name} (${selectedAsset.code})'
+                                selectedAssets.length == 1
+                                    ? '${selectedAssets.first.name} (${selectedAssets.first.code})'
+                                    : selectedAssets.length > 1
+                                    ? '${selectedAssets.first.name} +${selectedAssets.length - 1}'
                                     : l10n.selectAsset,
                                 overflow: TextOverflow.ellipsis,
                                 maxLines: 1,
                               ),
                             ),
                           ),
+                          if (selectedAssets.length > 1) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: selectedAssets
+                                  .map(
+                                    (a) => Chip(
+                                      visualDensity: VisualDensity.compact,
+                                      label: Text(
+                                        '${a.code} · ${a.name}',
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                      onDeleted: () => setState(() {
+                                        if (_selectedAssetIds.length > 1) {
+                                          _selectedAssetIds.remove(a.id);
+                                        }
+                                      }),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ],
                           if (!_isReinspection) ...[
                             const SizedBox(height: 14),
                             Text(

@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
+import 'package:smart_drone_inspection/features/assets/data/asset_repository.dart';
 import 'package:smart_drone_inspection/features/assets/domain/airspace_zones.dart';
 import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart';
 import 'package:smart_drone_inspection/features/assets/presentation/providers/asset_list_provider.dart';
+import 'package:smart_drone_inspection/features/assets/presentation/widgets/polygon_preview_card.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
@@ -295,11 +297,37 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
   final _height = TextEditingController();
   final _area = TextEditingController();
   String? _selectedCategoryId;
+  bool _polygonMode = false;
+  final List<GeoPointDto> _polygonVertices = <GeoPointDto>[];
   bool _saving = false;
   String? _error;
+  late final DebouncedAirspaceEvaluator _remoteEvaluator =
+      DebouncedAirspaceEvaluator(ref.read(assetRepositoryProvider));
+
+  AirspaceEvaluationResult? _resolveAirspace(
+    double? lat,
+    double? lon,
+    bool coordsValid,
+  ) {
+    final hasPoly = _polygonMode && _polygonVertices.length >= 3;
+    final localEval = hasPoly
+        ? evaluateAirspacePolygon(_polygonVertices)
+        : (coordsValid ? evaluateAirspace(lat, lon) : null);
+    if (!hasPoly && !coordsValid) return null;
+    return _remoteEvaluator.resolveOrSchedule(
+      latitude: lat,
+      longitude: lon,
+      boundaryPolygon: hasPoly ? _polygonVertices : const [],
+      fallback: localEval,
+      onUpdated: () {
+        if (mounted) setState(() {});
+      },
+    );
+  }
 
   @override
   void dispose() {
+    _remoteEvaluator.dispose();
     _name.dispose();
     _code.dispose();
     _location.dispose();
@@ -335,11 +363,22 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
       return;
     }
     final (lat, lon, coordsValid) = _parsedCoordinates();
-    if (!coordsValid) {
+    if (!_polygonMode && !coordsValid) {
       setState(() => _error = context.l10n.invalidCoordinatesError);
       return;
     }
-    final eval = evaluateAirspace(lat, lon);
+    if (_polygonMode && _polygonVertices.length < 3) {
+      setState(() => _error = 'Polygon requires at least 3 vertices.');
+      return;
+    }
+    final polyMetrics = _polygonMode
+        ? computePolygonCentroidAndArea(_polygonVertices)
+        : null;
+    final resolvedLat = polyMetrics?.centroidLatitude ?? lat;
+    final resolvedLon = polyMetrics?.centroidLongitude ?? lon;
+    final resolvedArea =
+        double.tryParse(_area.text.trim()) ?? polyMetrics?.areaSquareMeters;
+    final eval = _resolveAirspace(resolvedLat, resolvedLon, true);
     if (eval != null && eval.isNoFly) {
       setState(
         () => _error = context.l10n.airspaceNoFlyBlocked(
@@ -360,13 +399,16 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
             code: _code.text.trim().toUpperCase(),
             categoryId: _selectedCategoryId!,
             locationText: _location.text.trim(),
-            latitude: lat,
-            longitude: lon,
+            latitude: resolvedLat,
+            longitude: resolvedLon,
             description: _description.text.trim().isEmpty
                 ? null
                 : _description.text.trim(),
             structureHeightMeters: double.tryParse(_height.text.trim()),
-            footprintAreaSquareMeters: double.tryParse(_area.text.trim()),
+            footprintAreaSquareMeters: resolvedArea,
+            boundaryPolygon: _polygonMode
+                ? List.of(_polygonVertices)
+                : const [],
           ),
         );
     if (!mounted) return;
@@ -457,6 +499,22 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
               const SizedBox(height: 12),
               Row(
                 children: [
+                  ChoiceChip(
+                    label: const Text('Point GPS'),
+                    selected: !_polygonMode,
+                    onSelected: (_) => setState(() => _polygonMode = false),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    label: const Text('Polygon'),
+                    selected: _polygonMode,
+                    onSelected: (_) => setState(() => _polygonMode = true),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
                   Expanded(
                     child: TextFormField(
                       controller: _latitude,
@@ -486,10 +544,56 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
                   ),
                 ],
               ),
+              if (_polygonMode) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      icon: const Icon(
+                        Icons.add_location_alt_outlined,
+                        size: 16,
+                      ),
+                      label: const Text('+ Vertex'),
+                      onPressed: () {
+                        final (lat, lon, valid) = _parsedCoordinates();
+                        if (!valid || lat == null || lon == null) return;
+                        setState(() {
+                          _polygonVertices.add(
+                            GeoPointDto(latitude: lat, longitude: lon),
+                          );
+                          _latitude.clear();
+                          _longitude.clear();
+                        });
+                      },
+                    ),
+                    OutlinedButton(
+                      onPressed: _polygonVertices.isEmpty
+                          ? null
+                          : () => setState(() => _polygonVertices.removeLast()),
+                      child: const Text('Undo'),
+                    ),
+                    OutlinedButton(
+                      onPressed: _polygonVertices.isEmpty
+                          ? null
+                          : () => setState(() => _polygonVertices.clear()),
+                      child: const Text('Clear'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                PolygonPreviewCard(
+                  points: _polygonVertices,
+                  isBlocked:
+                      _polygonVertices.length >= 3 &&
+                      (_resolveAirspace(null, null, false)?.isNoFly ?? false),
+                ),
+              ],
               Builder(
                 builder: (context) {
                   final (lat, lon, valid) = _parsedCoordinates();
-                  final eval = valid ? evaluateAirspace(lat, lon) : null;
+                  final eval = _resolveAirspace(lat, lon, valid);
                   if (eval == null) return const SizedBox.shrink();
                   final tone = eval.isNoFly
                       ? StatusTone.danger
@@ -568,10 +672,14 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
                     child: Builder(
                       builder: (context) {
                         final (lat, lon, valid) = _parsedCoordinates();
-                        final eval = valid ? evaluateAirspace(lat, lon) : null;
+                        final eval = _resolveAirspace(lat, lon, valid);
                         final noFly = eval?.isNoFly ?? false;
+                        final polyIncomplete =
+                            _polygonMode && _polygonVertices.length < 3;
                         return FilledButton(
-                          onPressed: _saving || noFly ? null : _submit,
+                          onPressed: _saving || noFly || polyIncomplete
+                              ? null
+                              : _submit,
                           child: Text(_saving ? l10n.saving : l10n.save),
                         );
                       },

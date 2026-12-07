@@ -80,6 +80,33 @@ final unreadContractMessagesCountProvider = Provider<int>((ref) {
   return total;
 });
 
+typedef CustomerFinanceQuery = ({
+  int page,
+  String? status,
+  String? method,
+  String? search,
+});
+
+final customerFinanceHistoryFilteredProvider =
+    FutureProvider.family<CustomerFinanceHistoryPage, CustomerFinanceQuery>((
+      ref,
+      q,
+    ) async {
+      final res = await ref
+          .read(contractRepositoryProvider)
+          .getCustomerFinanceHistory(
+            page: q.page,
+            size: 20,
+            status: q.status,
+            method: q.method,
+            search: q.search,
+          );
+      return switch (res) {
+        ApiSuccess(:final data) => data,
+        ApiError(:final failure) => throw ApiFailureException(failure),
+      };
+    });
+
 final customerFinanceHistoryProvider =
     FutureProvider.family<CustomerFinanceHistoryPage, int>((ref, page) async {
       final res = await ref

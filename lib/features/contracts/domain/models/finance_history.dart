@@ -99,11 +99,13 @@ class CustomerFinanceHistoryPage {
     required this.page,
     required this.size,
     this.contractDeposits = const <CustomerDepositHistoryItem>[],
+    this.pendingItems = const <CustomerFinanceHistoryItem>[],
   });
 
   factory CustomerFinanceHistoryPage.fromJson(Map<String, dynamic> json) {
     final contentRaw = json['content'];
     final depositsRaw = json['contractDeposits'];
+    final pendingRaw = json['pendingItems'];
     return CustomerFinanceHistoryPage(
       content: contentRaw is List
           ? contentRaw
@@ -126,6 +128,15 @@ class CustomerFinanceHistoryPage {
                 )
                 .toList()
           : const <CustomerDepositHistoryItem>[],
+      pendingItems: pendingRaw is List
+          ? pendingRaw
+                .map(
+                  (e) => CustomerFinanceHistoryItem.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
+          : const <CustomerFinanceHistoryItem>[],
     );
   }
 
@@ -134,4 +145,5 @@ class CustomerFinanceHistoryPage {
   final int page;
   final int size;
   final List<CustomerDepositHistoryItem> contractDeposits;
+  final List<CustomerFinanceHistoryItem> pendingItems;
 }

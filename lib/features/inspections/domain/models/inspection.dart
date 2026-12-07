@@ -198,6 +198,10 @@ class InspectionFinding {
     this.modelName,
     this.confidence,
     this.isDeleted = false,
+    this.evidenceLatitude,
+    this.evidenceLongitude,
+    this.evidenceCaptureTime,
+    this.evidenceFileName,
   });
 
   factory InspectionFinding.fromJson(Map<String, dynamic> json) {
@@ -213,6 +217,10 @@ class InspectionFinding {
       modelName: json['modelName'] as String?,
       confidence: (json['confidence'] as num?)?.toDouble(),
       isDeleted: (json['isDeleted'] as bool?) ?? false,
+      evidenceLatitude: (json['evidenceLatitude'] as num?)?.toDouble(),
+      evidenceLongitude: (json['evidenceLongitude'] as num?)?.toDouble(),
+      evidenceCaptureTime: json['evidenceCaptureTime'] as String?,
+      evidenceFileName: json['evidenceFileName'] as String?,
     );
   }
 
@@ -227,6 +235,10 @@ class InspectionFinding {
   final String? modelName;
   final double? confidence;
   final bool isDeleted;
+  final double? evidenceLatitude;
+  final double? evidenceLongitude;
+  final String? evidenceCaptureTime;
+  final String? evidenceFileName;
 }
 
 class InspectionReportVersion {

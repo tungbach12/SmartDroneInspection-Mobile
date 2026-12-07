@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smart_drone_inspection/core/network/api_failure.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/network/providers.dart';
+import 'package:smart_drone_inspection/features/assets/domain/airspace_zones.dart';
 import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart';
 
 class AssetRepository {
@@ -201,6 +202,37 @@ class AssetRepository {
       );
     } on DioException catch (e) {
       return ApiResult.failure(mapDioError(e));
+    }
+  }
+
+  /// Evaluates point or polygon airspace against the backend's 18,716 BQP zones + DB cores.
+  Future<AirspaceEvaluationResult?> evaluateAirspaceRemote({
+    double? latitude,
+    double? longitude,
+    List<GeoPointDto> boundaryPolygon = const <GeoPointDto>[],
+  }) async {
+    final hasPoly = boundaryPolygon.length >= 3;
+    if (!hasPoly && (latitude == null || longitude == null)) {
+      return null;
+    }
+    try {
+      final payload = <String, dynamic>{
+        'latitude': ?latitude,
+        'longitude': ?longitude,
+        if (hasPoly)
+          'boundaryPolygon': [for (final pt in boundaryPolygon) pt.toJson()],
+      };
+      final response = await _dio.post<Map<String, dynamic>>(
+        '/airspace/evaluate',
+        data: payload,
+      );
+      final body = response.data;
+      if (body == null) return null;
+      return parseAirspaceEvaluationJson(body);
+    } on DioException {
+      return null;
+    } on Exception {
+      return null;
     }
   }
 }

@@ -364,6 +364,61 @@ class _ServiceRequestDetailPageState
                             '${l10n.firstWindowLabel}: ${formatDateTimeShort(req.currentQuote!.firstOccurrenceStartAt)} → ${formatDateTimeShort(req.currentQuote!.firstOccurrenceEndAt)}',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
+                          if (req.requestAssets.length > 1) ...[
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: req.requestAssets
+                                  .map(
+                                    (b) => Chip(
+                                      visualDensity: VisualDensity.compact,
+                                      label: Text(
+                                        b.assetCode != null
+                                            ? '${b.assetCode} · ${b.assetName ?? ''}'
+                                                  .trim()
+                                            : (b.assetName ?? b.assetId),
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                            const SizedBox(height: 8),
+                          ],
+                          if (req.currentQuote!.lineItems.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            for (final item in req.currentQuote!.lineItems)
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 2,
+                                ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item.quantity > 1
+                                            ? '${item.itemLabel} ×${item.quantity}'
+                                            : item.itemLabel,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                    ),
+                                    Text(
+                                      formatVnd(item.resolvedTotal),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                           const SizedBox(height: 10),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -611,9 +666,14 @@ class _ServiceRequestDetailPageState
                                                   CrossAxisAlignment.start,
                                               children: [
                                                 Text(
-                                                  l10n.occurrenceNumber(
-                                                    occ.occurrenceIndex,
-                                                  ),
+                                                  occ.assetName != null &&
+                                                          occ
+                                                              .assetName!
+                                                              .isNotEmpty
+                                                      ? '${l10n.occurrenceNumber(occ.occurrenceIndex)} · ${occ.assetCode != null ? '${occ.assetCode} ' : ''}${occ.assetName}'
+                                                      : l10n.occurrenceNumber(
+                                                          occ.occurrenceIndex,
+                                                        ),
                                                   style: const TextStyle(
                                                     fontWeight: FontWeight.w600,
                                                   ),
@@ -621,9 +681,9 @@ class _ServiceRequestDetailPageState
                                                 const SizedBox(height: 2),
                                                 Text(
                                                   '${formatDateTimeShort(occ.plannedStartAt)} · ${occ.totalPrice != null ? formatVnd(occ.totalPrice) : l10n.pendingAssignment}',
-                                                  style: Theme.of(
-                                                    context,
-                                                  ).textTheme.bodySmall,
+                                                  style: Theme.of(context)
+                                                      .textTheme
+                                                      .bodySmall,
                                                 ),
                                                 const SizedBox(height: 6),
                                                 Wrap(
@@ -637,8 +697,7 @@ class _ServiceRequestDetailPageState
                                                       ),
                                                     ),
                                                     if (occPay == 'PAID' ||
-                                                        occPay ==
-                                                            'PAYMENT_DUE')
+                                                        occPay == 'PAYMENT_DUE')
                                                       StatusPill(
                                                         label:
                                                             localizedPaymentStatus(
