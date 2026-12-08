@@ -202,6 +202,7 @@ class InspectionFinding {
     this.evidenceLongitude,
     this.evidenceCaptureTime,
     this.evidenceFileName,
+    this.evidenceInspectionItem,
   });
 
   factory InspectionFinding.fromJson(Map<String, dynamic> json) {
@@ -221,6 +222,7 @@ class InspectionFinding {
       evidenceLongitude: (json['evidenceLongitude'] as num?)?.toDouble(),
       evidenceCaptureTime: json['evidenceCaptureTime'] as String?,
       evidenceFileName: json['evidenceFileName'] as String?,
+      evidenceInspectionItem: json['evidenceInspectionItem'] as String?,
     );
   }
 
@@ -239,6 +241,7 @@ class InspectionFinding {
   final double? evidenceLongitude;
   final String? evidenceCaptureTime;
   final String? evidenceFileName;
+  final String? evidenceInspectionItem;
 }
 
 class InspectionReportVersion {

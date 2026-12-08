@@ -397,5 +397,6 @@
   "editProfileAction": "Chỉnh sửa hồ sơ",
   "profileSavedSuccess": "Đã cập nhật hồ sơ cá nhân.",
   "avatarUrlOptional": "Liên kết ảnh đại diện (không bắt buộc)",
-  "invalidCoordinatesError": "Nhập cả vĩ độ (-90..90) và kinh độ (-180..180) hợp lệ."
+  "invalidCoordinatesError": "Nhập cả vĩ độ (-90..90) và kinh độ (-180..180) hợp lệ.",
+  "uncategorizedCategory": "Chưa phân loại / Chung"
 }
