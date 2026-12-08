@@ -1216,4 +1216,7 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get invalidCoordinatesError =>
       'Nhập cả vĩ độ (-90..90) và kinh độ (-180..180) hợp lệ.';
+
+  @override
+  String get uncategorizedCategory => 'Chưa phân loại / Chung';
 }

@@ -397,5 +397,6 @@
   "editProfileAction": "Edit profile",
   "profileSavedSuccess": "Profile updated.",
   "avatarUrlOptional": "Avatar URL (optional)",
-  "invalidCoordinatesError": "Enter both valid latitude (-90..90) and longitude (-180..180)."
+  "invalidCoordinatesError": "Enter both valid latitude (-90..90) and longitude (-180..180).",
+  "uncategorizedCategory": "Uncategorized / General"
 }

@@ -1209,4 +1209,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get invalidCoordinatesError =>
       'Enter both valid latitude (-90..90) and longitude (-180..180).';
+
+  @override
+  String get uncategorizedCategory => 'Uncategorized / General';
 }

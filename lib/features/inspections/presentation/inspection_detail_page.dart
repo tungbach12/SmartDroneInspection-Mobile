@@ -8,6 +8,7 @@ import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/order_chat_page.dart';
 import 'package:smart_drone_inspection/features/inspections/data/inspection_repository.dart';
+import 'package:smart_drone_inspection/features/inspections/domain/inspection_category_helper.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection_evidence.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/verdict_expiry.dart';
@@ -636,6 +637,26 @@ class _TrackingTab extends StatelessWidget {
         status.toUpperCase() == 'CANCELLED' ||
         status.toUpperCase() == 'ABORTED';
 
+    final inspectionItems = bundle.inspection.inspectionItems;
+    final evidenceById = <String, InspectionEvidence>{
+      for (final ev in bundle.evidence) ev.id: ev,
+    };
+    final evidenceGroups = groupByInspectionCategory<InspectionEvidence>(
+      items: bundle.evidence,
+      inspectionItems: inspectionItems,
+      categoryOf: (ev) => ev.inspectionItem,
+      uncategorizedLabel: l10n.uncategorizedCategory,
+    );
+    final confirmedFindingGroups = groupByInspectionCategory<InspectionFinding>(
+      items: confirmedFindings,
+      inspectionItems: inspectionItems,
+      categoryOf: (f) =>
+          normalizeInspectionCategory(f.evidenceInspectionItem) ??
+          (f.evidenceId != null
+              ? evidenceById[f.evidenceId!]?.inspectionItem
+              : null),
+      uncategorizedLabel: l10n.uncategorizedCategory,
+    );
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
@@ -889,28 +910,41 @@ class _TrackingTab extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodySmall,
                     )
                   else
-                    for (final ev in bundle.evidence)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          ev.isVideo
-                              ? Icons.videocam_outlined
-                              : Icons.photo_outlined,
+                    for (final group in evidenceGroups) ...[
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8, bottom: 4),
+                        child: Text(
+                          '${group.label} (${group.items.length})',
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
                         ),
-                        title: Text(ev.fileName),
-                        subtitle: Text(
-                          [
-                            if (ev.locationDescription != null &&
-                                ev.locationDescription!.trim().isNotEmpty)
-                              ev.locationDescription!.trim(),
-                            if (ev.latitude != null && ev.longitude != null)
-                              'GPS ${ev.latitude!.toStringAsFixed(6)}, ${ev.longitude!.toStringAsFixed(6)}',
-                            '${formatBytes(ev.sizeBytes)} · ${formatDateTimeShort(ev.captureTime ?? ev.createdAt)}',
-                          ].join('\n'),
-                        ),
-                        trailing: const Icon(Icons.open_in_new_rounded),
-                        onTap: busy ? null : () => onTapEvidence(ev),
                       ),
+                      for (final ev in group.items)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            ev.isVideo
+                                ? Icons.videocam_outlined
+                                : Icons.photo_outlined,
+                          ),
+                          title: Text(ev.fileName),
+                          subtitle: Text(
+                            [
+                              if (ev.locationDescription != null &&
+                                  ev.locationDescription!.trim().isNotEmpty)
+                                ev.locationDescription!.trim(),
+                              if (ev.latitude != null && ev.longitude != null)
+                                'GPS ${ev.latitude!.toStringAsFixed(6)}, ${ev.longitude!.toStringAsFixed(6)}',
+                              '${formatBytes(ev.sizeBytes)} · ${formatDateTimeShort(ev.captureTime ?? ev.createdAt)}',
+                            ].join('\n'),
+                          ),
+                          trailing: const Icon(Icons.open_in_new_rounded),
+                          onTap: busy ? null : () => onTapEvidence(ev),
+                        ),
+                    ],
                 ],
               ),
             ),
@@ -935,70 +969,86 @@ class _TrackingTab extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodySmall,
                     )
                   else
-                    for (final f in confirmedFindings) ...[
+                    for (final group in confirmedFindingGroups) ...[
                       Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 6),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    f.findingCode.trim().isNotEmpty
-                                        ? '${f.findingCode.trim()} · ${f.defectLabel}'
-                                        : f.defectLabel,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                StatusPill(
-                                  label: localizedFindingSeverity(
-                                    l10n,
-                                    f.severity,
-                                  ),
-                                  tone: statusToneForCode(f.severity),
-                                ),
-                              ],
-                            ),
-                            if (_meaningfulFindingNote(f) case final note?) ...[
-                              const SizedBox(height: 4),
-                              Text.rich(
-                                TextSpan(
-                                  children: [
-                                    TextSpan(
-                                      text: '${l10n.noteLabel}: ',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    TextSpan(text: note),
-                                  ],
-                                ),
+                        padding: const EdgeInsets.only(top: 8, bottom: 4),
+                        child: Text(
+                          '${group.label} (${group.items.length})',
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary,
                               ),
-                            ],
-                            if ((f.evidenceLatitude != null &&
-                                    f.evidenceLongitude != null) ||
-                                (f.evidenceCaptureTime != null &&
-                                    f.evidenceCaptureTime!.isNotEmpty)) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                [
-                                  if (f.evidenceLatitude != null &&
-                                      f.evidenceLongitude != null)
-                                    'GPS ${f.evidenceLatitude!.toStringAsFixed(6)}, ${f.evidenceLongitude!.toStringAsFixed(6)}',
-                                  if (f.evidenceCaptureTime != null &&
-                                      f.evidenceCaptureTime!.isNotEmpty)
-                                    formatDateTimeShort(f.evidenceCaptureTime!),
-                                ].join(' · '),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          ],
                         ),
                       ),
-                      const Divider(),
+                      for (final f in group.items) ...[
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      f.findingCode.trim().isNotEmpty
+                                          ? '${f.findingCode.trim()} · ${f.defectLabel}'
+                                          : f.defectLabel,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  StatusPill(
+                                    label: localizedFindingSeverity(
+                                      l10n,
+                                      f.severity,
+                                    ),
+                                    tone: statusToneForCode(f.severity),
+                                  ),
+                                ],
+                              ),
+                              if (_meaningfulFindingNote(f)
+                                  case final note?) ...[
+                                const SizedBox(height: 4),
+                                Text.rich(
+                                  TextSpan(
+                                    children: [
+                                      TextSpan(
+                                        text: '${l10n.noteLabel}: ',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      TextSpan(text: note),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              if ((f.evidenceLatitude != null &&
+                                      f.evidenceLongitude != null) ||
+                                  (f.evidenceCaptureTime != null &&
+                                      f.evidenceCaptureTime!.isNotEmpty)) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  [
+                                    if (f.evidenceLatitude != null &&
+                                        f.evidenceLongitude != null)
+                                      'GPS ${f.evidenceLatitude!.toStringAsFixed(6)}, ${f.evidenceLongitude!.toStringAsFixed(6)}',
+                                    if (f.evidenceCaptureTime != null &&
+                                        f.evidenceCaptureTime!.isNotEmpty)
+                                      formatDateTimeShort(
+                                        f.evidenceCaptureTime!,
+                                      ),
+                                  ].join(' · '),
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const Divider(),
+                      ],
                     ],
                 ],
               ),

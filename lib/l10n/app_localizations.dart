@@ -2281,6 +2281,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter both valid latitude (-90..90) and longitude (-180..180).'**
   String get invalidCoordinatesError;
+
+  /// No description provided for @uncategorizedCategory.
+  ///
+  /// In en, this message translates to:
+  /// **'Uncategorized / General'**
+  String get uncategorizedCategory;
 }
 
 class _AppLocalizationsDelegate
