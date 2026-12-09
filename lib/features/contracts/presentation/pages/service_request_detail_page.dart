@@ -35,9 +35,19 @@ class _ServiceRequestDetailPageState
     final quote = request.currentQuote;
     if (quote == null) return;
     final l10n = context.l10n;
-    final amountText = quote.pricePerOccurrenceVnd != null
-        ? formatVnd(quote.pricePerOccurrenceVnd)
-        : '\$${quote.pricePerOccurrenceUsd.toStringAsFixed(2)}';
+    final buildingCount = request.requestAssets.isNotEmpty
+        ? request.requestAssets.length
+        : (request.assetIds.isNotEmpty ? request.assetIds.length : 1);
+    final isPerAssetMulti =
+        buildingCount > 1 &&
+        (quote.perAssetPricing ||
+            quote.assetBreakdowns.length > 1 ||
+            (quote.cycleTotalVnd != null && quote.cycleTotalVnd! > 0));
+    final amountText = isPerAssetMulti
+        ? formatVnd(request.computeContractTotalVnd())
+        : (quote.pricePerOccurrenceVnd != null
+              ? formatVnd(quote.pricePerOccurrenceVnd)
+              : '\$${quote.pricePerOccurrenceUsd.toStringAsFixed(2)}');
 
     final confirmed = await showDialog<bool>(
       context: context,
@@ -364,82 +374,305 @@ class _ServiceRequestDetailPageState
                             '${l10n.firstWindowLabel}: ${formatDateTimeShort(req.currentQuote!.firstOccurrenceStartAt)} → ${formatDateTimeShort(req.currentQuote!.firstOccurrenceEndAt)}',
                             style: Theme.of(context).textTheme.bodySmall,
                           ),
-                          if (req.requestAssets.length > 1) ...[
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              children: req.requestAssets
-                                  .map(
-                                    (b) => Chip(
-                                      visualDensity: VisualDensity.compact,
-                                      label: Text(
-                                        b.assetCode != null
-                                            ? '${b.assetCode} · ${b.assetName ?? ''}'
-                                                  .trim()
-                                            : (b.assetName ?? b.assetId),
-                                        style: const TextStyle(fontSize: 12),
-                                      ),
+                          if (req.requestAssets.length > 1 &&
+                              (req.currentQuote!.perAssetPricing ||
+                                  req.currentQuote!.assetBreakdowns.length >
+                                      1)) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    l10n.quoteCycleTotalLabel(
+                                      req.requestAssets.length,
                                     ),
-                                  )
-                                  .toList(),
-                            ),
-                            const SizedBox(height: 8),
-                          ],
-                          if (req.currentQuote!.lineItems.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            for (final item in req.currentQuote!.lineItems)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 2,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w600),
+                                  ),
                                 ),
-                                child: Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.quantity > 1
-                                            ? '${item.itemLabel} ×${item.quantity}'
-                                            : item.itemLabel,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
+                                Text(
+                                  formatVnd(
+                                    req.currentQuote!.resolveCycleTotalVnd(
+                                      req.requestAssets.length,
+                                    ),
+                                  ),
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
                                       ),
-                                    ),
-                                    Text(
-                                      formatVnd(item.resolvedTotal),
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w600,
+                                ),
+                              ],
+                            ),
+                            if (req.requestType == 'RECURRING' &&
+                                (req.occurrenceCount ?? 1) > 1) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    l10n.quoteTotalContractLabel,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                  Text(
+                                    formatVnd(req.computeContractTotalVnd()),
+                                    style: Theme.of(context).textTheme.bodySmall
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            Text(
+                              l10n.quoteBreakdownByBuilding,
+                              style: Theme.of(context).textTheme.labelLarge
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 6),
+                            for (final breakdown
+                                in req.currentQuote!.assetBreakdowns)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 6),
+                                decoration: BoxDecoration(
+                                  border: Border.all(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .outlineVariant,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: ExpansionTile(
+                                  dense: true,
+                                  tilePadding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 2,
+                                  ),
+                                  childrenPadding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    0,
+                                    12,
+                                    10,
+                                  ),
+                                  shape: const Border(),
+                                  collapsedShape: const Border(),
+                                  title: Text(
+                                    breakdown.assetCode != null
+                                        ? '${breakdown.assetCode} · ${breakdown.assetName ?? ''}'
+                                              .trim()
+                                        : (breakdown.assetName ??
+                                              breakdown.assetId),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  subtitle: Text(
+                                    breakdown.sharedAllocatedVnd > 0
+                                        ? '${l10n.quoteItemsCount(breakdown.itemCount)} · +${formatVnd(breakdown.sharedAllocatedVnd)} ${l10n.quoteAllocatedSharedFee}'
+                                        : l10n.quoteItemsCount(
+                                            breakdown.itemCount,
                                           ),
-                                    ),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                  trailing: Text(
+                                    formatVnd(breakdown.totalVnd),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  children: [
+                                    for (final item
+                                        in req.currentQuote!.lineItems.where(
+                                          (li) =>
+                                              li.assetId == breakdown.assetId,
+                                        ))
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 2,
+                                        ),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                item.formatDisplayLabel(),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall,
+                                              ),
+                                            ),
+                                            Text(
+                                              formatVnd(item.resolvedTotal),
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    if (breakdown.sharedAllocatedVnd > 0) ...[
+                                      const Divider(height: 12),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            l10n.quoteAllocatedSharedFee,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                          Text(
+                                            '+${formatVnd(breakdown.sharedAllocatedVnd)}',
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                   ],
                                 ),
                               ),
-                          ],
-                          const SizedBox(height: 10),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(l10n.quoteAmountLabel),
+                            if (req.currentQuote!.lineItems.any(
+                              (li) => li.assetId == null,
+                            )) ...[
+                              const SizedBox(height: 4),
                               Text(
-                                req.currentQuote!.pricePerOccurrenceVnd != null
-                                    ? formatVnd(
-                                        req.currentQuote!.pricePerOccurrenceVnd,
-                                      )
-                                    : '\$${req.currentQuote!.pricePerOccurrenceUsd.toStringAsFixed(2)}',
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(
-                                      fontWeight: FontWeight.w800,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary,
-                                    ),
+                                l10n.quoteSharedFeeLabel,
+                                style: Theme.of(context).textTheme.labelSmall
+                                    ?.copyWith(fontWeight: FontWeight.w700),
                               ),
+                              for (final item
+                                  in req.currentQuote!.lineItems.where(
+                                    (li) => li.assetId == null,
+                                  ))
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 2,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          item.formatDisplayLabel(),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ),
+                                      Text(
+                                        formatVnd(item.resolvedTotal),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                             ],
-                          ),
+                          ] else ...[
+                            if (req.requestAssets.length > 1) ...[
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: req.requestAssets
+                                    .map(
+                                      (b) => Chip(
+                                        visualDensity: VisualDensity.compact,
+                                        label: Text(
+                                          b.assetCode != null
+                                              ? '${b.assetCode} · ${b.assetName ?? ''}'
+                                                    .trim()
+                                              : (b.assetName ?? b.assetId),
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              ),
+                              const SizedBox(height: 8),
+                            ],
+                            if (req.currentQuote!.lineItems.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              for (final item in req.currentQuote!.lineItems)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 2,
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          item.formatDisplayLabel(),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall,
+                                        ),
+                                      ),
+                                      Text(
+                                        formatVnd(item.resolvedTotal),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                            const SizedBox(height: 10),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(l10n.quoteAmountLabel),
+                                Text(
+                                  req.currentQuote!.pricePerOccurrenceVnd !=
+                                          null
+                                      ? formatVnd(
+                                          req
+                                              .currentQuote!
+                                              .pricePerOccurrenceVnd,
+                                        )
+                                      : '\$${req.currentQuote!.pricePerOccurrenceUsd.toStringAsFixed(2)}',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w800,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                      ),
+                                ),
+                              ],
+                            ),
+                          ],
                           if (effectiveStatus == 'QUOTED') ...[
                             const SizedBox(height: 8),
                             Builder(

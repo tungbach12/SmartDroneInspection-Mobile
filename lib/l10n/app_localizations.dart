@@ -2287,6 +2287,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Uncategorized / General'**
   String get uncategorizedCategory;
+
+  /// No description provided for @quoteCycleTotalLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cycle total ({count} buildings)'**
+  String quoteCycleTotalLabel(Object count);
+
+  /// No description provided for @quoteTotalContractLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated contract total'**
+  String get quoteTotalContractLabel;
+
+  /// No description provided for @quoteBreakdownByBuilding.
+  ///
+  /// In en, this message translates to:
+  /// **'Breakdown by building'**
+  String get quoteBreakdownByBuilding;
+
+  /// No description provided for @quoteSharedFeeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared contract fees (pro-rata)'**
+  String get quoteSharedFeeLabel;
+
+  /// No description provided for @quoteAllocatedSharedFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Allocated shared fee'**
+  String get quoteAllocatedSharedFee;
+
+  /// No description provided for @quoteItemsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items'**
+  String quoteItemsCount(Object count);
 }
 
 class _AppLocalizationsDelegate

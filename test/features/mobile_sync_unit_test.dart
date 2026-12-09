@@ -5,6 +5,7 @@ import 'package:smart_drone_inspection/features/assets/data/asset_repository.dar
 import 'package:smart_drone_inspection/features/assets/domain/airspace_zones.dart';
 import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/finance_history.dart';
+import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection_chat.dart';
 
@@ -201,5 +202,107 @@ void main() {
     final fallback = await AssetRepository(failingDio)
         .evaluateAirspaceRemote(latitude: 21.0285, longitude: 105.8542);
     expect(fallback, isNull);
+  });
+
+  test('ServiceRequestQuote per-asset breakdowns compute recurring cycle totals and deposit preview', () {
+    final req = ServiceRequest.fromJson({
+      'id': 'req-multi',
+      'ownerCustomerId': 'cust-1',
+      'assetId': 'b1',
+      'assetIds': ['b1', 'b2', 'b3'],
+      'requestAssets': [
+        {
+          'assetId': 'b1',
+          'assetName': 'Tower A',
+          'assetCode': 'BLD-A',
+          'footprintAreaSquareMeters': 450,
+          'structureHeightMeters': 25,
+        },
+        {
+          'assetId': 'b2',
+          'assetName': 'Warehouse B',
+          'assetCode': 'WH-B',
+          'footprintAreaSquareMeters': 900,
+          'structureHeightMeters': 14,
+        },
+        {'assetId': 'b3', 'assetName': 'Annex C', 'assetCode': 'ANX-C'},
+      ],
+      'description': 'Multi-asset facade & roof sweep',
+      'requestedFrom': '2027-03-01',
+      'requestedUntil': '2027-05-01',
+      'requestType': 'RECURRING',
+      'occurrenceCount': 3,
+      'status': 'QUOTED',
+      'depositRate': 30,
+      'createdAt': '2026-12-01T00:00:00Z',
+      'currentQuote': {
+        'id': 'q-1',
+        'scopeSnapshot': '3-building sweep',
+        'firstOccurrenceStartAt': '2027-03-01T08:00:00Z',
+        'firstOccurrenceEndAt': '2027-03-01T11:00:00Z',
+        'pricePerOccurrenceVnd': 2000000,
+        'cycleTotalVnd': 6000000,
+        'perAssetPricing': true,
+        'rowVersion': 1,
+        'assetBreakdowns': [
+          {
+            'assetId': 'b1',
+            'assetName': 'Tower A',
+            'assetCode': 'BLD-A',
+            'itemsSubtotalVnd': 2500000,
+            'sharedAllocatedVnd': 250000,
+            'totalVnd': 2750000,
+            'itemCount': 1,
+          },
+          {
+            'assetId': 'b2',
+            'assetName': 'Warehouse B',
+            'assetCode': 'WH-B',
+            'itemsSubtotalVnd': 2000000,
+            'sharedAllocatedVnd': 200000,
+            'totalVnd': 2200000,
+            'itemCount': 1,
+          },
+          {
+            'assetId': 'b3',
+            'assetName': 'Annex C',
+            'assetCode': 'ANX-C',
+            'itemsSubtotalVnd': 900000,
+            'sharedAllocatedVnd': 150000,
+            'totalVnd': 1050000,
+            'itemCount': 1,
+          },
+        ],
+        'lineItems': [
+          {
+            'id': 'li-1',
+            'assetId': 'b1',
+            'itemLabel': 'Roof thermal sweep',
+            'unitLabel': 'm²',
+            'unitPriceVnd': 5000,
+            'quantity': 500,
+            'lineTotalVnd': 2500000,
+          },
+          {
+            'id': 'li-s',
+            'assetId': null,
+            'itemLabel': 'Mobilization fee',
+            'unitPriceVnd': 600000,
+            'quantity': 1,
+            'lineTotalVnd': 600000,
+          },
+        ],
+      },
+    });
+
+    expect(req.currentQuote?.perAssetPricing, isTrue);
+    expect(req.currentQuote?.assetBreakdowns, hasLength(3));
+    expect(
+      req.currentQuote?.lineItems.first.formatDisplayLabel(),
+      'Roof thermal sweep (500 m²)',
+    );
+    expect(req.requestAssets.first.footprintAreaSquareMeters, 450);
+    expect(req.computeContractTotalVnd(), 18000000);
+    expect(req.computeDepositAmount(), 5400000);
   });
 }
