@@ -33,10 +33,13 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final langCode = Localizations.localeOf(context).languageCode;
     final asyncAssets = ref.watch(assetListProvider);
     final categories =
         ref.watch(assetCategoriesProvider).value ?? const <AssetCategory>[];
-    final categoryNames = {for (final c in categories) c.id: c.name};
+    final categoryNames = {
+      for (final c in categories) c.id: c.localizedName(langCode),
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -480,7 +483,14 @@ class _CreateAssetSheetState extends ConsumerState<_CreateAssetSheet> {
                     decoration: InputDecoration(labelText: l10n.assetCategory),
                     items: [
                       for (final c in categories)
-                        DropdownMenuItem(value: c.id, child: Text(c.name)),
+                        DropdownMenuItem(
+                          value: c.id,
+                          child: Text(
+                            c.localizedName(
+                              Localizations.localeOf(context).languageCode,
+                            ),
+                          ),
+                        ),
                     ],
                     onChanged: (v) => setState(() => _selectedCategoryId = v),
                     validator: (v) => v == null ? l10n.required : null,

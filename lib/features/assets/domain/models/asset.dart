@@ -72,7 +72,9 @@ class AssetCategory {
     required this.id,
     required this.code,
     required this.name,
+    this.nameVi,
     this.description,
+    this.descriptionVi,
     this.active = true,
   });
 
@@ -81,7 +83,9 @@ class AssetCategory {
       id: json['id'] as String,
       code: (json['code'] as String?) ?? '',
       name: (json['name'] as String?) ?? '',
+      nameVi: json['nameVi'] as String?,
       description: json['description'] as String?,
+      descriptionVi: json['descriptionVi'] as String?,
       active: (json['active'] as bool?) ?? true,
     );
   }
@@ -89,8 +93,30 @@ class AssetCategory {
   final String id;
   final String code;
   final String name;
+  final String? nameVi;
   final String? description;
+  final String? descriptionVi;
   final bool active;
+
+  String localizedName(String languageCode) {
+    final vi = nameVi?.trim();
+    if (languageCode.toLowerCase().startsWith('vi') &&
+        vi != null &&
+        vi.isNotEmpty) {
+      return vi;
+    }
+    return name;
+  }
+
+  String? localizedDescription(String languageCode) {
+    final vi = descriptionVi?.trim();
+    if (languageCode.toLowerCase().startsWith('vi') &&
+        vi != null &&
+        vi.isNotEmpty) {
+      return vi;
+    }
+    return description;
+  }
 }
 
 class AssetDocument {
