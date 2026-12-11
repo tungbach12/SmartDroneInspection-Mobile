@@ -398,5 +398,13 @@
   "profileSavedSuccess": "Đã cập nhật hồ sơ cá nhân.",
   "avatarUrlOptional": "Liên kết ảnh đại diện (không bắt buộc)",
   "invalidCoordinatesError": "Nhập cả vĩ độ (-90..90) và kinh độ (-180..180) hợp lệ.",
-  "uncategorizedCategory": "Chưa phân loại / Chung"
+  "uncategorizedCategory": "Chưa phân loại / Chung",
+  "quoteCycleTotalLabel": "Tổng giá chu kỳ ({count} công trình)",
+  "@quoteCycleTotalLabel": {"placeholders": {"count": {}}},
+  "quoteTotalContractLabel": "Tổng giá trị hợp đồng ước tính",
+  "quoteBreakdownByBuilding": "Chi tiết theo công trình",
+  "quoteSharedFeeLabel": "Phí chung toàn hợp đồng (phân bổ)",
+  "quoteAllocatedSharedFee": "Phí chung phân bổ",
+  "quoteItemsCount": "{count} hạng mục",
+  "@quoteItemsCount": {"placeholders": {"count": {}}}
 }

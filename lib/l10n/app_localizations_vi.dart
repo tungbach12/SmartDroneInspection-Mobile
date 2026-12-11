@@ -1219,4 +1219,26 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get uncategorizedCategory => 'Chưa phân loại / Chung';
+
+  @override
+  String quoteCycleTotalLabel(Object count) {
+    return 'Tổng giá chu kỳ ($count công trình)';
+  }
+
+  @override
+  String get quoteTotalContractLabel => 'Tổng giá trị hợp đồng ước tính';
+
+  @override
+  String get quoteBreakdownByBuilding => 'Chi tiết theo công trình';
+
+  @override
+  String get quoteSharedFeeLabel => 'Phí chung toàn hợp đồng (phân bổ)';
+
+  @override
+  String get quoteAllocatedSharedFee => 'Phí chung phân bổ';
+
+  @override
+  String quoteItemsCount(Object count) {
+    return '$count hạng mục';
+  }
 }

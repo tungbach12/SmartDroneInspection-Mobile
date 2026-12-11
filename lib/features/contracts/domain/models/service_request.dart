@@ -36,13 +36,17 @@ class QuoteLineItem {
     required this.unitPriceVnd,
     required this.quantity,
     this.id,
+    this.assetId,
+    this.unitLabel,
     this.lineTotalVnd,
   });
 
   factory QuoteLineItem.fromJson(Map<String, dynamic> json) {
     return QuoteLineItem(
       id: json['id'] as String?,
+      assetId: json['assetId'] as String?,
       itemLabel: (json['itemLabel'] as String?) ?? '',
+      unitLabel: json['unitLabel'] as String?,
       unitPriceVnd: (json['unitPriceVnd'] as num?)?.toDouble() ?? 0,
       quantity: (json['quantity'] as num?)?.toInt() ?? 1,
       lineTotalVnd: (json['lineTotalVnd'] as num?)?.toDouble(),
@@ -50,12 +54,54 @@ class QuoteLineItem {
   }
 
   final String? id;
+  final String? assetId;
   final String itemLabel;
+  final String? unitLabel;
   final double unitPriceVnd;
   final int quantity;
   final double? lineTotalVnd;
 
   double get resolvedTotal => lineTotalVnd ?? (unitPriceVnd * quantity);
+
+  String formatDisplayLabel() {
+    final trimmedUnit = unitLabel?.trim() ?? '';
+    if (trimmedUnit.isNotEmpty) {
+      return '$itemLabel ($quantity $trimmedUnit)';
+    }
+    return quantity > 1 ? '$itemLabel ×$quantity' : itemLabel;
+  }
+}
+
+class AssetQuoteBreakdown {
+  const AssetQuoteBreakdown({
+    required this.assetId,
+    required this.itemsSubtotalVnd,
+    required this.sharedAllocatedVnd,
+    required this.totalVnd,
+    required this.itemCount,
+    this.assetName,
+    this.assetCode,
+  });
+
+  factory AssetQuoteBreakdown.fromJson(Map<String, dynamic> json) {
+    return AssetQuoteBreakdown(
+      assetId: (json['assetId'] as String?) ?? '',
+      assetName: json['assetName'] as String?,
+      assetCode: json['assetCode'] as String?,
+      itemsSubtotalVnd: (json['itemsSubtotalVnd'] as num?)?.toDouble() ?? 0,
+      sharedAllocatedVnd: (json['sharedAllocatedVnd'] as num?)?.toDouble() ?? 0,
+      totalVnd: (json['totalVnd'] as num?)?.toDouble() ?? 0,
+      itemCount: (json['itemCount'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final String assetId;
+  final String? assetName;
+  final String? assetCode;
+  final double itemsSubtotalVnd;
+  final double sharedAllocatedVnd;
+  final double totalVnd;
+  final int itemCount;
 }
 
 class ServiceRequestAssetSummary {
@@ -64,14 +110,27 @@ class ServiceRequestAssetSummary {
     this.assetName,
     this.assetCode,
     this.assetLocationText,
+    this.categoryId,
+    this.structureHeightMeters,
+    this.footprintAreaSquareMeters,
+    this.inspectionItems = const <String>[],
   });
 
   factory ServiceRequestAssetSummary.fromJson(Map<String, dynamic> json) {
+    final itemsRaw = json['inspectionItems'];
     return ServiceRequestAssetSummary(
       assetId: (json['assetId'] as String?) ?? '',
       assetName: json['assetName'] as String?,
       assetCode: json['assetCode'] as String?,
       assetLocationText: json['assetLocationText'] as String?,
+      categoryId: json['categoryId'] as String?,
+      structureHeightMeters: (json['structureHeightMeters'] as num?)
+          ?.toDouble(),
+      footprintAreaSquareMeters: (json['footprintAreaSquareMeters'] as num?)
+          ?.toDouble(),
+      inspectionItems: itemsRaw is List
+          ? itemsRaw.map((e) => e.toString()).toList()
+          : const <String>[],
     );
   }
 
@@ -79,6 +138,10 @@ class ServiceRequestAssetSummary {
   final String? assetName;
   final String? assetCode;
   final String? assetLocationText;
+  final String? categoryId;
+  final double? structureHeightMeters;
+  final double? footprintAreaSquareMeters;
+  final List<String> inspectionItems;
 }
 
 class ServiceRequestQuote {
@@ -95,11 +158,15 @@ class ServiceRequestQuote {
     required this.updatedAt,
     this.currency,
     this.pricePerOccurrenceVnd,
+    this.cycleTotalVnd,
+    this.perAssetPricing = false,
+    this.assetBreakdowns = const <AssetQuoteBreakdown>[],
     this.lineItems = const <QuoteLineItem>[],
   });
 
   factory ServiceRequestQuote.fromJson(Map<String, dynamic> json) {
     final itemsRaw = json['lineItems'];
+    final breakdownsRaw = json['assetBreakdowns'];
     return ServiceRequestQuote(
       id: json['id'] as String,
       scopeSnapshot: (json['scopeSnapshot'] as String?) ?? '',
@@ -112,9 +179,20 @@ class ServiceRequestQuote {
           ?.toDouble(),
       pricePerOccurrenceUsd:
           (json['pricePerOccurrenceUsd'] as num?)?.toDouble() ?? 0,
+      cycleTotalVnd: (json['cycleTotalVnd'] as num?)?.toDouble(),
+      perAssetPricing: (json['perAssetPricing'] as bool?) ?? false,
       rowVersion: (json['rowVersion'] as num?)?.toInt() ?? 0,
       createdAt: (json['createdAt'] as String?) ?? '',
       updatedAt: (json['updatedAt'] as String?) ?? '',
+      assetBreakdowns: breakdownsRaw is List
+          ? breakdownsRaw
+                .map(
+                  (e) => AssetQuoteBreakdown.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList()
+          : const <AssetQuoteBreakdown>[],
       lineItems: itemsRaw is List
           ? itemsRaw
                 .map(
@@ -136,10 +214,29 @@ class ServiceRequestQuote {
   final String? currency;
   final double? pricePerOccurrenceVnd;
   final double pricePerOccurrenceUsd;
+  final double? cycleTotalVnd;
+  final bool perAssetPricing;
   final int rowVersion;
   final String createdAt;
   final String updatedAt;
+  final List<AssetQuoteBreakdown> assetBreakdowns;
   final List<QuoteLineItem> lineItems;
+
+  double resolveCycleTotalVnd(int buildingCount) {
+    if (cycleTotalVnd != null && cycleTotalVnd! > 0) {
+      return cycleTotalVnd!;
+    }
+    if (assetBreakdowns.isNotEmpty) {
+      final sum = assetBreakdowns.fold<double>(0, (acc, b) => acc + b.totalVnd);
+      if (sum > 0) return sum;
+    }
+    if (perAssetPricing && lineItems.isNotEmpty) {
+      return lineItems.fold<double>(0, (sum, item) => sum + item.resolvedTotal);
+    }
+    final unit = pricePerOccurrenceVnd ?? pricePerOccurrenceUsd;
+    final count = buildingCount < 1 ? 1 : buildingCount;
+    return unit * count;
+  }
 }
 
 class ServiceRequestOccurrence {
@@ -390,14 +487,21 @@ class ServiceRequest {
       (sum, occ) => sum + (occ.totalPrice ?? 0),
     );
     if (occSum > 0) return occSum;
-    final unit =
-        currentQuote?.pricePerOccurrenceVnd ??
-        currentQuote?.pricePerOccurrenceUsd ??
-        0;
     final buildingCount = requestAssets.isNotEmpty
         ? requestAssets.length
         : (assetIds.isNotEmpty ? assetIds.length : 1);
     final cycles = requestType == 'RECURRING' ? (occurrenceCount ?? 1) : 1;
+    if (currentQuote != null &&
+        (currentQuote!.perAssetPricing ||
+            (currentQuote!.cycleTotalVnd != null &&
+                currentQuote!.cycleTotalVnd! > 0) ||
+            currentQuote!.assetBreakdowns.isNotEmpty)) {
+      return currentQuote!.resolveCycleTotalVnd(buildingCount) * cycles;
+    }
+    final unit =
+        currentQuote?.pricePerOccurrenceVnd ??
+        currentQuote?.pricePerOccurrenceUsd ??
+        0;
     final count = activeOccurrences.isNotEmpty
         ? activeOccurrences.length
         : cycles * buildingCount;

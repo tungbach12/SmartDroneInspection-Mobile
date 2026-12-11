@@ -1212,4 +1212,26 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uncategorizedCategory => 'Uncategorized / General';
+
+  @override
+  String quoteCycleTotalLabel(Object count) {
+    return 'Cycle total ($count buildings)';
+  }
+
+  @override
+  String get quoteTotalContractLabel => 'Estimated contract total';
+
+  @override
+  String get quoteBreakdownByBuilding => 'Breakdown by building';
+
+  @override
+  String get quoteSharedFeeLabel => 'Shared contract fees (pro-rata)';
+
+  @override
+  String get quoteAllocatedSharedFee => 'Allocated shared fee';
+
+  @override
+  String quoteItemsCount(Object count) {
+    return '$count items';
+  }
 }

@@ -398,5 +398,13 @@
   "profileSavedSuccess": "Profile updated.",
   "avatarUrlOptional": "Avatar URL (optional)",
   "invalidCoordinatesError": "Enter both valid latitude (-90..90) and longitude (-180..180).",
-  "uncategorizedCategory": "Uncategorized / General"
+  "uncategorizedCategory": "Uncategorized / General",
+  "quoteCycleTotalLabel": "Cycle total ({count} buildings)",
+  "@quoteCycleTotalLabel": {"placeholders": {"count": {}}},
+  "quoteTotalContractLabel": "Estimated contract total",
+  "quoteBreakdownByBuilding": "Breakdown by building",
+  "quoteSharedFeeLabel": "Shared contract fees (pro-rata)",
+  "quoteAllocatedSharedFee": "Allocated shared fee",
+  "quoteItemsCount": "{count} items",
+  "@quoteItemsCount": {"placeholders": {"count": {}}}
 }
