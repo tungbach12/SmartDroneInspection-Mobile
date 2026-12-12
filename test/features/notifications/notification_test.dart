@@ -5,6 +5,13 @@ import 'package:smart_drone_inspection/features/notifications/data/notification_
 import 'package:smart_drone_inspection/features/notifications/domain/models/app_notification.dart';
 
 void main() {
+  test('published report notification opens the Customer report tab', () {
+    expect(
+      resolveMobileNotificationRoute('/client/inspections/insp-42/review'),
+      '/inspections/insp-42?tab=1',
+    );
+  });
+
   test(
     'resolveMobileNotificationRoute maps web paths to Customer mobile routes',
     () {
