@@ -394,6 +394,139 @@ void main() {
     },
   );
 
+  testWidgets('Quote shows available minimums and hides absent legacy fields', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final request = ServiceRequest.fromJson({
+      'id': 'quote-with-legacy-item',
+      'assetId': 'asset-1',
+      'description': 'Bridge inspection',
+      'status': 'QUOTED',
+      'currentQuote': {
+        'id': 'quote-1',
+        'pricePerOccurrenceVnd': 1200000,
+        'lineItems': [
+          {
+            'itemLabel': 'Bridge piers',
+            'unitPriceVnd': 1000000,
+            'minPhotos': 4,
+          },
+          {'itemLabel': 'Approach road', 'unitPriceVnd': 200000},
+        ],
+      },
+    });
+
+    await tester.pumpWidget(
+      _wrapApp(ServiceRequestDetailPage(requestId: request.id), [
+        assetListProvider.overrideWith(() => _StubAssetsNotifier(const [])),
+        contractDepositRateProvider.overrideWith((ref) async => 30),
+        serviceRequestDetailProvider(request.id)
+            .overrideWith((ref) async => request),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Bridge piers'), findsOneWidget);
+    expect(find.text('Minimum photos 4 · Minimum videos 0'), findsOneWidget);
+    expect(find.text('Approach road'), findsOneWidget);
+    expect(find.textContaining('Minimum photos'), findsOneWidget);
+  });
+
+  testWidgets('Quote shows independent minimums under each building', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final request = ServiceRequest.fromJson({
+      'id': 'quote-with-two-buildings',
+      'assetId': 'asset-1',
+      'description': 'Two-building inspection',
+      'status': 'QUOTED',
+      'requestAssets': [
+        {'assetId': 'asset-1', 'assetName': 'Công trình A'},
+        {'assetId': 'asset-2', 'assetName': 'Công trình B'},
+      ],
+      'currentQuote': {
+        'id': 'quote-2',
+        'pricePerOccurrenceVnd': 2000000,
+        'perAssetPricing': true,
+        'assetBreakdowns': [
+          {
+            'assetId': 'asset-1',
+            'assetName': 'Công trình A',
+            'totalVnd': 1000000,
+            'itemCount': 1,
+          },
+          {
+            'assetId': 'asset-2',
+            'assetName': 'Công trình B',
+            'totalVnd': 1000000,
+            'itemCount': 1,
+          },
+        ],
+        'lineItems': [
+          {
+            'assetId': 'asset-1',
+            'itemLabel': 'Mặt ngoài',
+            'unitPriceVnd': 1000000,
+            'minPhotos': 4,
+            'minVideos': 1,
+          },
+          {
+            'assetId': 'asset-2',
+            'itemLabel': 'Mặt ngoài',
+            'unitPriceVnd': 1000000,
+            'minPhotos': 6,
+            'minVideos': 2,
+          },
+        ],
+      },
+    });
+
+    await tester.pumpWidget(
+      _wrapApp(ServiceRequestDetailPage(requestId: request.id), [
+        assetListProvider.overrideWith(() => _StubAssetsNotifier(const [])),
+        contractDepositRateProvider.overrideWith((ref) async => 30),
+        serviceRequestDetailProvider(request.id)
+            .overrideWith((ref) async => request),
+      ], locale: const Locale('vi')),
+    );
+    await tester.pumpAndSettle();
+
+    Finder building(String name) => find.ancestor(
+      of: find.text(name),
+      matching: find.byType(ExpansionTile),
+    );
+    for (final name in ['Công trình A', 'Công trình B']) {
+      await tester.ensureVisible(building(name));
+      await tester.tap(building(name));
+      await tester.pumpAndSettle();
+    }
+
+    expect(
+      find.descendant(
+        of: building('Công trình A'),
+        matching: find.text('Ảnh tối thiểu 4 · Video tối thiểu 1'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: building('Công trình B'),
+        matching: find.text('Ảnh tối thiểu 6 · Video tối thiểu 2'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'ServiceRequestDetailPage shows contract deposit QR/VNPay when pending',
     (tester) async {

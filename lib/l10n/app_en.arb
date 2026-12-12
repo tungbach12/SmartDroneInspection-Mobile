@@ -406,5 +406,7 @@
   "quoteSharedFeeLabel": "Shared contract fees (pro-rata)",
   "quoteAllocatedSharedFee": "Allocated shared fee",
   "quoteItemsCount": "{count} items",
-  "@quoteItemsCount": {"placeholders": {"count": {}}}
+  "@quoteItemsCount": {"placeholders": {"count": {}}},
+  "quoteMediaMinimums": "Minimum photos {photos} · Minimum videos {videos}",
+  "@quoteMediaMinimums": {"placeholders": {"photos": {"type": "int"}, "videos": {"type": "int"}}}
 }

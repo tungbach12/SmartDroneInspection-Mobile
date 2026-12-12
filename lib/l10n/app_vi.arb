@@ -406,5 +406,7 @@
   "quoteSharedFeeLabel": "Phí chung toàn hợp đồng (phân bổ)",
   "quoteAllocatedSharedFee": "Phí chung phân bổ",
   "quoteItemsCount": "{count} hạng mục",
-  "@quoteItemsCount": {"placeholders": {"count": {}}}
+  "@quoteItemsCount": {"placeholders": {"count": {}}},
+  "quoteMediaMinimums": "Ảnh tối thiểu {photos} · Video tối thiểu {videos}",
+  "@quoteMediaMinimums": {"placeholders": {"photos": {"type": "int"}, "videos": {"type": "int"}}}
 }

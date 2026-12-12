@@ -497,34 +497,7 @@ class _ServiceRequestDetailPageState
                                           (li) =>
                                               li.assetId == breakdown.assetId,
                                         ))
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 2,
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Expanded(
-                                              child: Text(
-                                                item.formatDisplayLabel(),
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodySmall,
-                                              ),
-                                            ),
-                                            Text(
-                                              formatVnd(item.resolvedTotal),
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
+                                      _QuoteLineRow(item: item),
                                     if (breakdown.sharedAllocatedVnd > 0) ...[
                                       const Divider(height: 12),
                                       Row(
@@ -565,34 +538,7 @@ class _ServiceRequestDetailPageState
                                   in req.currentQuote!.lineItems.where(
                                     (li) => li.assetId == null,
                                   ))
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 2,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          item.formatDisplayLabel(),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                      ),
-                                      Text(
-                                        formatVnd(item.resolvedTotal),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                _QuoteLineRow(item: item),
                             ],
                           ] else ...[
                             if (req.requestAssets.length > 1) ...[
@@ -619,34 +565,7 @@ class _ServiceRequestDetailPageState
                             if (req.currentQuote!.lineItems.isNotEmpty) ...[
                               const SizedBox(height: 8),
                               for (final item in req.currentQuote!.lineItems)
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 2,
-                                  ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          item.formatDisplayLabel(),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                      ),
-                                      Text(
-                                        formatVnd(item.resolvedTotal),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
+                                _QuoteLineRow(item: item),
                             ],
                             const SizedBox(height: 10),
                             Row(
@@ -1170,6 +1089,46 @@ class _ContractDepositMobileCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _QuoteLineRow extends StatelessWidget {
+  const _QuoteLineRow({required this.item});
+
+  final QuoteLineItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final bodyStyle = Theme.of(context).textTheme.bodySmall;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(item.formatDisplayLabel(), style: bodyStyle),
+                if (item.minPhotos != null || item.minVideos != null)
+                  Text(
+                    context.l10n.quoteMediaMinimums(
+                      item.minPhotos ?? 0,
+                      item.minVideos ?? 0,
+                    ),
+                    style: bodyStyle,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            formatVnd(item.resolvedTotal),
+            style: bodyStyle?.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ],
       ),
     );
   }
