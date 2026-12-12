@@ -1234,4 +1234,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String quoteItemsCount(Object count) {
     return '$count items';
   }
+
+  @override
+  String quoteMediaMinimums(int photos, int videos) {
+    return 'Minimum photos $photos · Minimum videos $videos';
+  }
 }

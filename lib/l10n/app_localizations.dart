@@ -2323,6 +2323,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} items'**
   String quoteItemsCount(Object count);
+
+  /// No description provided for @quoteMediaMinimums.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum photos {photos} · Minimum videos {videos}'**
+  String quoteMediaMinimums(int photos, int videos);
 }
 
 class _AppLocalizationsDelegate

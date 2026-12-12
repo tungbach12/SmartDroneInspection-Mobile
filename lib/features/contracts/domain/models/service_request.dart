@@ -39,6 +39,8 @@ class QuoteLineItem {
     this.assetId,
     this.unitLabel,
     this.lineTotalVnd,
+    this.minPhotos,
+    this.minVideos,
   });
 
   factory QuoteLineItem.fromJson(Map<String, dynamic> json) {
@@ -50,6 +52,8 @@ class QuoteLineItem {
       unitPriceVnd: (json['unitPriceVnd'] as num?)?.toDouble() ?? 0,
       quantity: (json['quantity'] as num?)?.toInt() ?? 1,
       lineTotalVnd: (json['lineTotalVnd'] as num?)?.toDouble(),
+      minPhotos: (json['minPhotos'] as num?)?.toInt(),
+      minVideos: (json['minVideos'] as num?)?.toInt(),
     );
   }
 
@@ -60,6 +64,8 @@ class QuoteLineItem {
   final double unitPriceVnd;
   final int quantity;
   final double? lineTotalVnd;
+  final int? minPhotos;
+  final int? minVideos;
 
   double get resolvedTotal => lineTotalVnd ?? (unitPriceVnd * quantity);
 

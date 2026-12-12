@@ -1241,4 +1241,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String quoteItemsCount(Object count) {
     return '$count hạng mục';
   }
+
+  @override
+  String quoteMediaMinimums(int photos, int videos) {
+    return 'Ảnh tối thiểu $photos · Video tối thiểu $videos';
+  }
 }
