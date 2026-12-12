@@ -90,7 +90,9 @@ String? resolveMobileNotificationRoute(String? targetPath) {
     final id = inspMatch.group(1);
     final subroute = inspMatch.group(2);
     if (id != null && id.isNotEmpty) {
-      if (subroute == 'report' || query['tab'] == 'report') {
+      if (subroute == 'report' ||
+          subroute == 'review' ||
+          query['tab'] == 'report') {
         return '/inspections/$id?tab=1';
       }
       if (subroute == 'settlement' || query['tab'] == 'settlement') {
