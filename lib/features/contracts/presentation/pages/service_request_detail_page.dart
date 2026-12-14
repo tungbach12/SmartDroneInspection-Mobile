@@ -1,20 +1,24 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart';
+import 'package:smart_drone_inspection/features/assets/presentation/pages/asset_detail_page.dart';
 import 'package:smart_drone_inspection/features/assets/presentation/providers/asset_list_provider.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/providers/session_provider.dart';
 import 'package:smart_drone_inspection/features/contracts/data/contract_repository.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
+import 'package:smart_drone_inspection/features/contracts/presentation/pages/order_chat_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/providers/contract_providers.dart';
+import 'package:smart_drone_inspection/features/inspections/presentation/inspection_detail_page.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/widgets/sepay_qr_dialog.dart';
+import 'package:smart_drone_inspection/shared/widgets/app_back_button.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class ServiceRequestDetailPage extends ConsumerStatefulWidget {
@@ -286,623 +290,945 @@ class _ServiceRequestDetailPageState
     final currentUserId = ref.watch(authNotifierProvider).value?.user?.id;
     final policyDepositRate =
         ref.watch(contractDepositRateProvider).value ?? 30.0;
+    final loadedReq = reqAsync.value;
+    final unreadCount = loadedReq?.unreadCountForUser(currentUserId) ?? 0;
+
+    void openOrderChat() => pushRouteOrPage(
+      context,
+      location: '/requests/${widget.requestId}/chat',
+      fallbackBuilder: (_) => OrderChatPage(requestId: widget.requestId),
+    );
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.requestDetailsTitle)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackRoute: '/requests'),
+        title: Text(l10n.requestDetailsTitle),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: IconButton(
+              key: const Key('service-request-chat-btn'),
+              tooltip: l10n.orderChatTitle,
+              onPressed: openOrderChat,
+              icon: Badge.count(
+                count: unreadCount,
+                isLabelVisible: unreadCount > 0,
+                child: const GlassChatIcon(size: 21),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: AsyncValueWidget<ServiceRequest>(
         value: reqAsync,
         onRetry: () =>
             ref.invalidate(serviceRequestDetailProvider(widget.requestId)),
         builder: (req) {
-          final asset = assetById[req.assetId];
           final effectiveStatus = req.effectiveStatus;
-          final unreadCount = req.unreadCountForUser(currentUserId);
+          final asset = assetById[req.assetId];
+          final hasContract =
+              req.contractFileName != null && req.contractFileName!.isNotEmpty;
+          final showContractCard =
+              hasContract ||
+              (effectiveStatus != 'OPEN' && effectiveStatus != 'QUOTED');
+          final showDepositCard = hasContract && req.depositStatus != null;
+
+          final summaryCard = _RequestSummaryCard(
+            req: req,
+            primaryAsset: asset,
+            assetById: assetById,
+            effectiveStatus: effectiveStatus,
+            unreadCount: unreadCount,
+            onOpenChat: openOrderChat,
+            onOpenAsset: (assetId) => pushRouteOrPage(
+              context,
+              location: '/assets/$assetId',
+              fallbackBuilder: (_) => AssetDetailPage(assetId: assetId),
+            ),
+          );
+
+          final quoteCard = _QuotationSectionCard(
+            req: req,
+            effectiveStatus: effectiveStatus,
+            policyDepositRate: policyDepositRate,
+            busy: _busy,
+            initiallyExpanded:
+                effectiveStatus == 'OPEN' || effectiveStatus == 'QUOTED',
+            onAcceptQuote: () => _acceptQuote(req),
+            onOpenChat: openOrderChat,
+          );
+
+          final contractCard = showContractCard
+              ? _SignedContractCard(
+                  request: req,
+                  busy: _busy,
+                  onDownloadContract: () => _downloadSignedContract(req),
+                )
+              : null;
+
+          final depositCard = showDepositCard
+              ? _ContractDepositMobileCard(
+                  request: req,
+                  busy: _busy,
+                  onPaySepay: () => _payDepositWithSepay(req),
+                  onPayVnpay: () => _payDepositWithVnpay(req),
+                  onCancelOrder: () => _cancelPendingDeposit(req),
+                  onPreviewReceipt: _isImageReceipt(req)
+                      ? () => _previewDepositReceipt(req)
+                      : null,
+                  onDownloadReceipt: () => _downloadDepositReceipt(req),
+                )
+              : null;
+
+          final occurrencesCard = req.occurrences.isNotEmpty
+              ? _OccurrencesSectionCard(
+                  request: req,
+                  onOpenInspection: (occ, occPay) {
+                    final tabQuery =
+                        occ.reportAcceptedAt != null || occPay == 'PAID'
+                        ? 1
+                        : 0;
+                    pushRouteOrPage(
+                      context,
+                      location: tabQuery == 1
+                          ? '/inspections/${occ.inspectionId}?tab=1'
+                          : '/inspections/${occ.inspectionId}',
+                      fallbackBuilder: (_) => InspectionDetailPage(
+                        inspectionId: occ.inspectionId!,
+                        initialTab: tabQuery,
+                      ),
+                    );
+                  },
+                )
+              : null;
+
+          final prioritizeDispatch =
+              effectiveStatus == 'ASSIGNED' &&
+              occurrencesCard != null &&
+              req.depositStatus != 'PENDING';
+          final prioritizeDeposit =
+              depositCard != null && req.depositStatus != 'PAID';
+
+          final orderedSections = <Widget>[
+            summaryCard,
+            if (prioritizeDispatch) ...[
+              occurrencesCard,
+              ?depositCard,
+              ?contractCard,
+              quoteCard,
+            ] else if (prioritizeDeposit) ...[
+              depositCard,
+              ?contractCard,
+              ?occurrencesCard,
+              quoteCard,
+            ] else if (effectiveStatus == 'OPEN' ||
+                effectiveStatus == 'QUOTED') ...[
+              quoteCard,
+              if (contractCard != null)
+                contractCard
+              else
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.description_outlined,
+                        size: 16,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          l10n.contractReadyAfterAccept,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ?occurrencesCard,
+            ] else ...[
+              ?contractCard,
+              ?depositCard,
+              ?occurrencesCard,
+              quoteCard,
+            ],
+          ];
 
           return RefreshIndicator(
             onRefresh: () async {
               ref.invalidate(serviceRequestDetailProvider(widget.requestId));
             },
-            child: ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                asset != null
-                                    ? '${asset.name} (${asset.code})'
-                                    : '#${req.id.substring(0, 8)}',
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            StatusPill(
-                              label: localizedServiceRequestStatus(
-                                l10n,
-                                effectiveStatus,
-                              ),
-                              tone: statusToneForCode(effectiveStatus),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        if (req.description.isNotEmpty) Text(req.description),
-                        const SizedBox(height: 10),
-                        Text(
-                          '${formatDateShort(req.requestedFrom)} · ${req.windowStart}–${req.windowEnd} (${req.timezone})',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 14),
-                        _RequestStageStrip(status: effectiveStatus),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Quote Section
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          l10n.quoteSectionTitle,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 10),
-                        if (req.currentQuote == null)
-                          Text(
-                            l10n.noQuoteYet,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          )
-                        else ...[
-                          Text(
-                            req.currentQuote!.scopeSnapshot,
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '${l10n.firstWindowLabel}: ${formatDateTimeShort(req.currentQuote!.firstOccurrenceStartAt)} → ${formatDateTimeShort(req.currentQuote!.firstOccurrenceEndAt)}',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          if (req.requestAssets.length > 1 &&
-                              (req.currentQuote!.perAssetPricing ||
-                                  req.currentQuote!.assetBreakdowns.length >
-                                      1)) ...[
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    l10n.quoteCycleTotalLabel(
-                                      req.requestAssets.length,
-                                    ),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                                Text(
-                                  formatVnd(
-                                    req.currentQuote!.resolveCycleTotalVnd(
-                                      req.requestAssets.length,
-                                    ),
-                                  ),
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                ),
-                              ],
-                            ),
-                            if (req.requestType == 'RECURRING' &&
-                                (req.occurrenceCount ?? 1) > 1) ...[
-                              const SizedBox(height: 4),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    l10n.quoteTotalContractLabel,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                                  Text(
-                                    formatVnd(req.computeContractTotalVnd()),
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                ],
-                              ),
-                            ],
-                            const SizedBox(height: 10),
-                            Text(
-                              l10n.quoteBreakdownByBuilding,
-                              style: Theme.of(context).textTheme.labelLarge
-                                  ?.copyWith(fontWeight: FontWeight.w700),
-                            ),
-                            const SizedBox(height: 6),
-                            for (final breakdown
-                                in req.currentQuote!.assetBreakdowns)
-                              Container(
-                                margin: const EdgeInsets.only(bottom: 6),
-                                decoration: BoxDecoration(
-                                  border: Border.all(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .outlineVariant,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: ExpansionTile(
-                                  dense: true,
-                                  tilePadding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 2,
-                                  ),
-                                  childrenPadding: const EdgeInsets.fromLTRB(
-                                    12,
-                                    0,
-                                    12,
-                                    10,
-                                  ),
-                                  shape: const Border(),
-                                  collapsedShape: const Border(),
-                                  title: Text(
-                                    breakdown.assetCode != null
-                                        ? '${breakdown.assetCode} · ${breakdown.assetName ?? ''}'
-                                              .trim()
-                                        : (breakdown.assetName ??
-                                              breakdown.assetId),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                  subtitle: Text(
-                                    breakdown.sharedAllocatedVnd > 0
-                                        ? '${l10n.quoteItemsCount(breakdown.itemCount)} · +${formatVnd(breakdown.sharedAllocatedVnd)} ${l10n.quoteAllocatedSharedFee}'
-                                        : l10n.quoteItemsCount(
-                                            breakdown.itemCount,
-                                          ),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                                  trailing: Text(
-                                    formatVnd(breakdown.totalVnd),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.copyWith(fontWeight: FontWeight.w700),
-                                  ),
-                                  children: [
-                                    for (final item
-                                        in req.currentQuote!.lineItems.where(
-                                          (li) =>
-                                              li.assetId == breakdown.assetId,
-                                        ))
-                                      _QuoteLineRow(item: item),
-                                    if (breakdown.sharedAllocatedVnd > 0) ...[
-                                      const Divider(height: 12),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Text(
-                                            l10n.quoteAllocatedSharedFee,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall,
-                                          ),
-                                          Text(
-                                            '+${formatVnd(breakdown.sharedAllocatedVnd)}',
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            if (req.currentQuote!.lineItems.any(
-                              (li) => li.assetId == null,
-                            )) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                l10n.quoteSharedFeeLabel,
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              for (final item
-                                  in req.currentQuote!.lineItems.where(
-                                    (li) => li.assetId == null,
-                                  ))
-                                _QuoteLineRow(item: item),
-                            ],
-                          ] else ...[
-                            if (req.requestAssets.length > 1) ...[
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: req.requestAssets
-                                    .map(
-                                      (b) => Chip(
-                                        visualDensity: VisualDensity.compact,
-                                        label: Text(
-                                          b.assetCode != null
-                                              ? '${b.assetCode} · ${b.assetName ?? ''}'
-                                                    .trim()
-                                              : (b.assetName ?? b.assetId),
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                              ),
-                              const SizedBox(height: 8),
-                            ],
-                            if (req.currentQuote!.lineItems.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              for (final item in req.currentQuote!.lineItems)
-                                _QuoteLineRow(item: item),
-                            ],
-                            const SizedBox(height: 10),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(l10n.quoteAmountLabel),
-                                Text(
-                                  req.currentQuote!.pricePerOccurrenceVnd !=
-                                          null
-                                      ? formatVnd(
-                                          req
-                                              .currentQuote!
-                                              .pricePerOccurrenceVnd,
-                                        )
-                                      : '\$${req.currentQuote!.pricePerOccurrenceUsd.toStringAsFixed(2)}',
-                                  style: Theme.of(context).textTheme.titleMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w800,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ],
-                          if (effectiveStatus == 'QUOTED') ...[
-                            const SizedBox(height: 8),
-                            Builder(
-                              builder: (context) {
-                                final rate = req.resolveDepositRate(
-                                  fallbackRate: policyDepositRate,
-                                );
-                                final previewDeposit = req.computeDepositAmount(
-                                  fallbackRate: policyDepositRate,
-                                );
-                                if (rate <= 0 || previewDeposit <= 0) {
-                                  return const SizedBox.shrink();
-                                }
-                                final rateStr = rate == rate.roundToDouble()
-                                    ? rate.toInt().toString()
-                                    : rate.toStringAsFixed(2);
-                                return Text(
-                                  l10n.depositPolicyQuoteLine(
-                                    rateStr,
-                                    formatVnd(previewDeposit),
-                                  ),
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                );
-                              },
-                            ),
-                            const SizedBox(height: 14),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton.icon(
-                                key: const Key('accept-quote-btn'),
-                                onPressed: _busy
-                                    ? null
-                                    : () => _acceptQuote(req),
-                                icon: const Icon(Icons.check_circle_outline),
-                                label: Text(l10n.acceptQuote),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Order Chat Card
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.chat_outlined),
-                    title: Text(l10n.orderChatTitle),
-                    subtitle: Text('${req.messages.length} messages'),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (unreadCount > 0)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: StatusPill(
-                              label: l10n.unreadMessagesBadge(unreadCount),
-                              tone: StatusTone.warning,
-                            ),
-                          ),
-                        const Icon(Icons.chevron_right_rounded),
-                      ],
-                    ),
-                    onTap: () => context.push('/requests/${req.id}/chat'),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Signed Contract Card
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                l10n.signedContractTitle,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => showDialog<void>(
-                                context: context,
-                                builder: (ctx) => AlertDialog(
-                                  title: Text(l10n.contractLegalBasisButton),
-                                  content: Text(l10n.contractLegalBasisText),
-                                  actions: [
-                                    FilledButton(
-                                      onPressed: () => Navigator.pop(ctx),
-                                      child: Text(l10n.close),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              child: Text(l10n.contractLegalBasisButton),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        if (req.contractFileName != null &&
-                            req.contractFileName!.isNotEmpty) ...[
-                          Text(
-                            '${req.contractFileName} · ${formatBytes(req.contractSizeBytes)}',
-                          ),
-                          const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            onPressed: _busy
-                                ? null
-                                : () => _downloadSignedContract(req),
-                            icon: const Icon(Icons.download_rounded),
-                            label: Text(l10n.downloadContract),
-                          ),
-                        ] else
-                          Text(
-                            l10n.contractNotUploadedYet,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-
-                if (req.contractFileName != null &&
-                    req.contractFileName!.isNotEmpty &&
-                    req.depositStatus != null) ...[
-                  const SizedBox(height: 12),
-                  _ContractDepositMobileCard(
-                    request: req,
-                    busy: _busy,
-                    onPaySepay: () => _payDepositWithSepay(req),
-                    onPayVnpay: () => _payDepositWithVnpay(req),
-                    onCancelOrder: () => _cancelPendingDeposit(req),
-                    onPreviewReceipt: _isImageReceipt(req)
-                        ? () => _previewDepositReceipt(req)
-                        : null,
-                    onDownloadReceipt: () => _downloadDepositReceipt(req),
-                  ),
-                ],
-
-                if (req.occurrences.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Builder(
-                    builder: (context) {
-                      final activeOccurrences = req.occurrences
-                          .where((o) => o.status.toUpperCase() != 'CANCELLED')
-                          .toList();
-                      final unassignedCount = activeOccurrences
-                          .where(
-                            (o) =>
-                                o.status.toUpperCase() == 'PENDING_ASSIGNMENT',
-                          )
-                          .length;
-                      final paymentDueCount = activeOccurrences
-                          .where(
-                            (o) =>
-                                (o.paymentStatus ?? '').toUpperCase() ==
-                                'PAYMENT_DUE',
-                          )
-                          .length;
-                      final assignedWithInspectionCount = activeOccurrences
-                          .where((o) => o.inspectionId != null)
-                          .length;
-
-                      final guidanceText = activeOccurrences.isEmpty
-                          ? l10n.scheduleAllCancelledGuidance
-                          : paymentDueCount > 0
-                          ? l10n.schedulePaymentDueGuidance
-                          : unassignedCount > 0 &&
-                                assignedWithInspectionCount == 0
-                          ? l10n.scheduleAwaitingCrewGuidance
-                          : unassignedCount > 0
-                          ? l10n.schedulePartialDispatchGuidance
-                          : l10n.scheduleCrewAssignedGuidance;
-
-                      return Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                l10n.occurrencesTitle,
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w700),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                guidanceText,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: 8),
-                              for (final occ in req.occurrences)
-                                Builder(
-                                  builder: (context) {
-                                    final occStatus = occ.status.toUpperCase();
-                                    final isCancelled =
-                                        occStatus == 'CANCELLED';
-                                    final isAssigned = occStatus == 'ASSIGNED';
-                                    final occPay = (occ.paymentStatus ?? '')
-                                        .toUpperCase();
-                                    final occLabel = isCancelled
-                                        ? l10n.occurrenceStatusCancelled
-                                        : isAssigned
-                                        ? l10n.occurrenceStatusAssigned
-                                        : l10n.pendingAssignment;
-
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 6,
-                                      ),
-                                      child: Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.center,
-                                        children: [
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment.start,
-                                              children: [
-                                                Text(
-                                                  occ.assetName != null &&
-                                                          occ
-                                                              .assetName!
-                                                              .isNotEmpty
-                                                      ? '${l10n.occurrenceNumber(occ.occurrenceIndex)} · ${occ.assetCode != null ? '${occ.assetCode} ' : ''}${occ.assetName}'
-                                                      : l10n.occurrenceNumber(
-                                                          occ.occurrenceIndex,
-                                                        ),
-                                                  style: const TextStyle(
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 2),
-                                                Text(
-                                                  '${formatDateTimeShort(occ.plannedStartAt)} · ${occ.totalPrice != null ? formatVnd(occ.totalPrice) : l10n.pendingAssignment}',
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .bodySmall,
-                                                ),
-                                                const SizedBox(height: 6),
-                                                Wrap(
-                                                  spacing: 6,
-                                                  runSpacing: 4,
-                                                  children: [
-                                                    StatusPill(
-                                                      label: occLabel,
-                                                      tone: statusToneForCode(
-                                                        occStatus,
-                                                      ),
-                                                    ),
-                                                    if (occPay == 'PAID' ||
-                                                        occPay == 'PAYMENT_DUE')
-                                                      StatusPill(
-                                                        label:
-                                                            localizedPaymentStatus(
-                                                              l10n,
-                                                              occPay,
-                                                            ),
-                                                        tone: statusToneForCode(
-                                                          occPay,
-                                                        ),
-                                                      ),
-                                                    if (occ.reportAcceptedAt !=
-                                                        null)
-                                                      StatusPill(
-                                                        label: l10n
-                                                            .reportAcceptedPill,
-                                                        tone:
-                                                            StatusTone.success,
-                                                      ),
-                                                  ],
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                          if (!isCancelled &&
-                                              occ.inspectionId != null)
-                                            FilledButton.tonal(
-                                              key: Key(
-                                                'open-occurrence-inspection-${occ.id}',
-                                              ),
-                                              onPressed: () => context.push(
-                                                occ.reportAcceptedAt != null ||
-                                                        occPay == 'PAID'
-                                                    ? '/inspections/${occ.inspectionId}?tab=1'
-                                                    : '/inspections/${occ.inspectionId}',
-                                              ),
-                                              child: Text(l10n.openInspection),
-                                            ),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ],
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+              itemCount: orderedSections.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (_, index) => orderedSections[index],
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _RequestSummaryCard extends StatelessWidget {
+  const _RequestSummaryCard({
+    required this.req,
+    required this.primaryAsset,
+    required this.assetById,
+    required this.effectiveStatus,
+    required this.unreadCount,
+    required this.onOpenChat,
+    required this.onOpenAsset,
+  });
+
+  final ServiceRequest req;
+  final Asset? primaryAsset;
+  final Map<String, Asset> assetById;
+  final String effectiveStatus;
+  final int unreadCount;
+  final VoidCallback onOpenChat;
+  final ValueChanged<String> onOpenAsset;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final buildingCount = req.requestAssets.isNotEmpty
+        ? req.requestAssets.length
+        : (req.assetIds.isNotEmpty ? req.assetIds.length : 1);
+
+    final primaryName =
+        (req.requestAssets.isNotEmpty
+            ? req.requestAssets.first.assetName
+            : null) ??
+        primaryAsset?.name;
+    final titleText = primaryName != null && primaryName.trim().isNotEmpty
+        ? (buildingCount > 1
+              ? '$primaryName (+${buildingCount - 1})'
+              : (primaryAsset?.code.trim().isNotEmpty == true
+                    ? '$primaryName (${primaryAsset!.code})'
+                    : primaryName))
+        : '#${req.id.substring(0, 8)}';
+
+    final scheduleLabel = req.requestType == 'RECURRING'
+        ? '${l10n.requestTypeRecurring}${req.occurrenceCount != null ? ' · ${req.occurrenceCount}×' : ''}'
+        : l10n.requestTypeOneTime;
+
+    final rawDesc = req.description.trim();
+    final showDescription =
+        rawDesc.isNotEmpty &&
+        rawDesc.toLowerCase() != titleText.toLowerCase() &&
+        !(primaryName != null &&
+            rawDesc.toLowerCase().startsWith(primaryName.toLowerCase()) &&
+            rawDesc.toLowerCase().contains('inspection'));
+
+    final assetLinks = <({String id, String label})>[
+      if (req.requestAssets.isNotEmpty)
+        for (final item in req.requestAssets)
+          (
+            id: item.assetId,
+            label: [
+              if (item.assetCode?.trim().isNotEmpty ?? false) item.assetCode!,
+              if (item.assetName?.trim().isNotEmpty ?? false) item.assetName!,
+            ].join(' · '),
+          )
+      else if (primaryAsset != null)
+        (
+          id: primaryAsset!.id,
+          label: '${primaryAsset!.code} · ${primaryAsset!.name}',
+        ),
+    ];
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                StatusPill(
+                  label: localizedServiceRequestStatus(l10n, effectiveStatus),
+                  tone: statusToneForCode(effectiveStatus),
+                  showDot: true,
+                ),
+                StatusPill(label: scheduleLabel, tone: StatusTone.neutral),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              titleText,
+              style: Theme.of(context).textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const GlassScheduleIcon(size: 16),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    '${formatDateShort(req.requestedFrom)} · ${formatClockShort(req.windowStart)}–${formatClockShort(req.windowEnd)}',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+            if (showDescription) ...[
+              const SizedBox(height: 8),
+              Text(rawDesc, style: Theme.of(context).textTheme.bodyMedium),
+            ],
+            if (assetLinks.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final entry in assetLinks)
+                    InkWell(
+                      onTap: () => onOpenAsset(entry.id),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const GlassAssetIcon(size: 15),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                entry.label.isNotEmpty
+                                    ? entry.label
+                                    : (assetById[entry.id]?.name ?? entry.id),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: Theme.of(context).textTheme.bodySmall
+                                    ?.copyWith(
+                                      color: scheme.onSurface,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 15,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 16),
+            _RequestStageStrip(status: effectiveStatus),
+            if (unreadCount > 0) ...[
+              const SizedBox(height: 12),
+              Material(
+                color: statusColorsForTone(context, StatusTone.warning).$1,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  onTap: onOpenChat,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      children: [
+                        const GlassChatIcon(size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${l10n.orderChatTitle} · ${l10n.unreadMessagesBadge(unreadCount)}',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: statusColorsForTone(
+                                    context,
+                                    StatusTone.warning,
+                                  ).$2,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: statusColorsForTone(
+                            context,
+                            StatusTone.warning,
+                          ).$2,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuotationSectionCard extends StatelessWidget {
+  const _QuotationSectionCard({
+    required this.req,
+    required this.effectiveStatus,
+    required this.policyDepositRate,
+    required this.busy,
+    required this.initiallyExpanded,
+    required this.onAcceptQuote,
+    required this.onOpenChat,
+  });
+
+  final ServiceRequest req;
+  final String effectiveStatus;
+  final double policyDepositRate;
+  final bool busy;
+  final bool initiallyExpanded;
+  final VoidCallback onAcceptQuote;
+  final VoidCallback onOpenChat;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final quote = req.currentQuote;
+
+    if (quote == null) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.quoteSectionTitle,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                effectiveStatus == 'OPEN'
+                    ? l10n.quoteAwaitingNotice
+                    : l10n.noQuoteYet,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              if (effectiveStatus == 'OPEN') ...[
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: onOpenChat,
+                  icon: const Icon(Icons.chat_outlined, size: 18),
+                  label: Text(l10n.orderChatTitle),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    }
+
+    final buildingCount = req.requestAssets.isNotEmpty
+        ? req.requestAssets.length
+        : 1;
+    final isPerAssetMulti =
+        buildingCount > 1 &&
+        (quote.perAssetPricing || quote.assetBreakdowns.length > 1);
+    final totalFormatted = isPerAssetMulti
+        ? formatVnd(quote.resolveCycleTotalVnd(buildingCount))
+        : (quote.pricePerOccurrenceVnd != null
+              ? formatVnd(quote.pricePerOccurrenceVnd)
+              : '\$${quote.pricePerOccurrenceUsd.toStringAsFixed(2)}');
+
+    final rate = req.resolveDepositRate(fallbackRate: policyDepositRate);
+    final previewDeposit = req.computeDepositAmount(
+      fallbackRate: policyDepositRate,
+    );
+    final rateStr = rate == rate.roundToDouble()
+        ? rate.toInt().toString()
+        : rate.toStringAsFixed(2);
+
+    final heroAndItems = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isPerAssetMulti
+                          ? l10n.quoteCycleTotalLabel(buildingCount)
+                          : l10n.quoteAmountLabel,
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Text(
+                    totalFormatted,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: scheme.primary,
+                    ),
+                  ),
+                ],
+              ),
+              if (isPerAssetMulti &&
+                  req.requestType == 'RECURRING' &&
+                  (req.occurrenceCount ?? 1) > 1) ...[
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      l10n.quoteTotalContractLabel,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    Text(
+                      formatVnd(req.computeContractTotalVnd()),
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ],
+              if (quote.firstOccurrenceStartAt.isNotEmpty ||
+                  quote.firstOccurrenceEndAt.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '${l10n.firstWindowLabel}: ${formatDateTimeShort(quote.firstOccurrenceStartAt)} → ${formatDateTimeShort(quote.firstOccurrenceEndAt)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              if (effectiveStatus == 'QUOTED' &&
+                  rate > 0 &&
+                  previewDeposit > 0) ...[
+                const SizedBox(height: 4),
+                Text(
+                  l10n.depositPolicyQuoteLine(
+                    rateStr,
+                    formatVnd(previewDeposit),
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
+              if (effectiveStatus == 'QUOTED') ...[
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('accept-quote-btn'),
+                    onPressed: busy ? null : onAcceptQuote,
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: Text(l10n.acceptQuote),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (isPerAssetMulti) ...[
+          const SizedBox(height: 12),
+          Text(
+            l10n.quoteBreakdownByBuilding,
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          for (final breakdown in quote.assetBreakdowns)
+            Container(
+              margin: const EdgeInsets.only(bottom: 6),
+              decoration: BoxDecoration(
+                border: Border.all(color: scheme.outlineVariant),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: ExpansionTile(
+                dense: true,
+                tilePadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 2,
+                ),
+                childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                shape: const Border(),
+                collapsedShape: const Border(),
+                title: Text(
+                  breakdown.assetCode != null
+                      ? '${breakdown.assetCode} · ${breakdown.assetName ?? ''}'
+                            .trim()
+                      : (breakdown.assetName ?? breakdown.assetId),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                subtitle: Text(
+                  breakdown.sharedAllocatedVnd > 0
+                      ? '${l10n.quoteItemsCount(breakdown.itemCount)} · +${formatVnd(breakdown.sharedAllocatedVnd)} ${l10n.quoteAllocatedSharedFee}'
+                      : l10n.quoteItemsCount(breakdown.itemCount),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                trailing: Text(
+                  formatVnd(breakdown.totalVnd),
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                children: [
+                  for (final item in quote.lineItems.where(
+                    (li) => li.assetId == breakdown.assetId,
+                  ))
+                    _QuoteLineRow(item: item),
+                  if (breakdown.sharedAllocatedVnd > 0) ...[
+                    const Divider(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          l10n.quoteAllocatedSharedFee,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        Text(
+                          '+${formatVnd(breakdown.sharedAllocatedVnd)}',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          if (quote.lineItems.any((li) => li.assetId == null)) ...[
+            const SizedBox(height: 4),
+            Text(
+              l10n.quoteSharedFeeLabel,
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            for (final item in quote.lineItems.where(
+              (li) => li.assetId == null,
+            ))
+              _QuoteLineRow(item: item),
+          ],
+        ] else if (quote.lineItems.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            l10n.lineItemsSummaryTitle(quote.lineItems.length),
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 6),
+          for (var i = 0; i < quote.lineItems.length; i++) ...[
+            if (i > 0) const Divider(height: 10),
+            _QuoteLineRow(item: quote.lineItems[i]),
+          ],
+        ],
+      ],
+    );
+
+    if (!initiallyExpanded) {
+      return Card(
+        child: ExpansionTile(
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          shape: const Border(),
+          collapsedShape: const Border(),
+          title: Text(
+            l10n.quoteSectionTitle,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          trailing: Text(
+            totalFormatted,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w800, color: scheme.primary),
+          ),
+          children: [heroAndItems],
+        ),
+      );
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.quoteSectionTitle,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                if (quote.scopeSnapshot.trim().isNotEmpty &&
+                    !quote.scopeSnapshot.trim().contains(
+                      'buildings · Inspection',
+                    ))
+                  Text(
+                    quote.scopeSnapshot.trim(),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            heroAndItems,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SignedContractCard extends StatelessWidget {
+  const _SignedContractCard({
+    required this.request,
+    required this.busy,
+    required this.onDownloadContract,
+  });
+
+  final ServiceRequest request;
+  final bool busy;
+  final VoidCallback onDownloadContract;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final hasFile =
+        request.contractFileName != null &&
+        request.contractFileName!.isNotEmpty;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const GlassContractIcon(size: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    l10n.signedContractTitle,
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.contractLegalBasisButton,
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (ctx) => AlertDialog(
+                      title: Text(l10n.contractLegalBasisButton),
+                      content: Text(l10n.contractLegalBasisText),
+                      actions: [
+                        FilledButton(
+                          onPressed: () => Navigator.pop(ctx),
+                          child: Text(l10n.close),
+                        ),
+                      ],
+                    ),
+                  ),
+                  icon: const Icon(Icons.info_outline_rounded, size: 20),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (hasFile) ...[
+              Text(
+                '${request.contractFileName} · ${formatBytes(request.contractSizeBytes)}',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: busy ? null : onDownloadContract,
+                icon: const Icon(Icons.download_rounded),
+                label: Text(l10n.downloadContract),
+              ),
+            ] else
+              Text(
+                l10n.contractNotUploadedYet,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _OccurrencesSectionCard extends StatelessWidget {
+  const _OccurrencesSectionCard({
+    required this.request,
+    required this.onOpenInspection,
+  });
+
+  final ServiceRequest request;
+  final void Function(ServiceRequestOccurrence occ, String occPay)
+  onOpenInspection;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final activeOccurrences = request.occurrences
+        .where((o) => o.status.toUpperCase() != 'CANCELLED')
+        .toList();
+    final unassignedCount = activeOccurrences
+        .where((o) => o.status.toUpperCase() == 'PENDING_ASSIGNMENT')
+        .length;
+    final paymentDueCount = activeOccurrences
+        .where((o) => (o.paymentStatus ?? '').toUpperCase() == 'PAYMENT_DUE')
+        .length;
+    final assignedWithInspectionCount = activeOccurrences
+        .where((o) => o.inspectionId != null)
+        .length;
+
+    final guidanceText = activeOccurrences.isEmpty
+        ? l10n.scheduleAllCancelledGuidance
+        : paymentDueCount > 0
+        ? l10n.schedulePaymentDueGuidance
+        : unassignedCount > 0 && assignedWithInspectionCount == 0
+        ? l10n.scheduleAwaitingCrewGuidance
+        : unassignedCount > 0
+        ? l10n.schedulePartialDispatchGuidance
+        : l10n.scheduleCrewAssignedGuidance;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const GlassScheduleIcon(size: 19),
+                const SizedBox(width: 8),
+                Text(
+                  l10n.occurrencesTitle,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(guidanceText, style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 10),
+            for (var i = 0; i < request.occurrences.length; i++)
+              Builder(
+                builder: (context) {
+                  final occ = request.occurrences[i];
+                  final occStatus = occ.status.toUpperCase();
+                  final isCancelled = occStatus == 'CANCELLED';
+                  final isAssigned = occStatus == 'ASSIGNED';
+                  final occPay = (occ.paymentStatus ?? '').toUpperCase();
+                  final occLabel = isCancelled
+                      ? l10n.occurrenceStatusCancelled
+                      : isAssigned
+                      ? l10n.occurrenceStatusAssigned
+                      : l10n.pendingAssignment;
+
+                  return Column(
+                    children: [
+                      if (i > 0) const Divider(height: 14),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    occ.assetName != null &&
+                                            occ.assetName!.isNotEmpty
+                                        ? '${l10n.occurrenceNumber(occ.occurrenceIndex)} · ${occ.assetCode != null ? '${occ.assetCode} ' : ''}${occ.assetName}'
+                                        : l10n.occurrenceNumber(
+                                            occ.occurrenceIndex,
+                                          ),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${formatDateTimeShort(occ.plannedStartAt)} · ${occ.totalPrice != null ? formatVnd(occ.totalPrice) : l10n.pendingAssignment}',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    children: [
+                                      StatusPill(
+                                        label: occLabel,
+                                        tone: statusToneForCode(occStatus),
+                                      ),
+                                      if (occPay == 'PAID' ||
+                                          occPay == 'PAYMENT_DUE')
+                                        StatusPill(
+                                          label: localizedPaymentStatus(
+                                            l10n,
+                                            occPay,
+                                          ),
+                                          tone: statusToneForCode(occPay),
+                                        ),
+                                      if (occ.reportAcceptedAt != null)
+                                        StatusPill(
+                                          label: l10n.reportAcceptedPill,
+                                          tone: StatusTone.success,
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (!isCancelled && occ.inspectionId != null)
+                              FilledButton.tonal(
+                                key: Key(
+                                  'open-occurrence-inspection-${occ.id}',
+                                ),
+                                onPressed: () => onOpenInspection(occ, occPay),
+                                child: Text(l10n.openInspection),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -916,6 +1242,31 @@ class _RequestStageStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    if (status == 'CANCELLED') {
+      final (bg, fg) = statusColorsForTone(context, StatusTone.danger);
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: fg.withValues(alpha: 0.28)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.cancel_outlined, size: 17, color: fg),
+            const SizedBox(width: 8),
+            Text(
+              localizedServiceRequestStatus(l10n, 'CANCELLED'),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: fg, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      );
+    }
+
     const stages = [
       'OPEN',
       'QUOTED',
@@ -925,19 +1276,85 @@ class _RequestStageStrip extends StatelessWidget {
     ];
     final activeIdx = stages.indexOf(status);
 
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
+    String shortLabelFor(String code) => switch (code) {
+      'CONTRACT_SIGNED' => l10n.stepContractShort,
+      _ => localizedServiceRequestStatus(l10n, code),
+    };
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < stages.length; i++)
-          StatusPill(
-            label: localizedServiceRequestStatus(l10n, stages[i]),
-            tone: status == 'CANCELLED'
-                ? StatusTone.danger
-                : (i <= activeIdx ? StatusTone.primary : StatusTone.neutral),
-            icon: i <= activeIdx && status != 'CANCELLED'
-                ? Icons.check_rounded
-                : null,
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 22,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: i == 0
+                            ? const SizedBox.shrink()
+                            : Container(
+                                height: 2,
+                                color: i <= activeIdx
+                                    ? scheme.primary
+                                    : scheme.outlineVariant,
+                              ),
+                      ),
+                      Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: i <= activeIdx
+                              ? scheme.primary
+                              : scheme.surfaceContainerLow,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: i <= activeIdx
+                                ? scheme.primary
+                                : scheme.outlineVariant,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Icon(
+                          i < activeIdx ? Icons.check_rounded : Icons.circle,
+                          size: i < activeIdx ? 13 : 6,
+                          color: i <= activeIdx ? Colors.white : scheme.outline,
+                        ),
+                      ),
+                      Expanded(
+                        child: i == stages.length - 1
+                            ? const SizedBox.shrink()
+                            : Container(
+                                height: 2,
+                                color: i < activeIdx
+                                    ? scheme.primary
+                                    : scheme.outlineVariant,
+                              ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  shortLabelFor(stages[i]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: i == activeIdx
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: i <= activeIdx
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
       ],
     );
@@ -987,6 +1404,8 @@ class _ContractDepositMobileCard extends StatelessWidget {
           children: [
             Row(
               children: [
+                const GlassPaymentIcon(size: 19),
+                const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     l10n.depositSectionTitle(rateLabel),
@@ -1049,7 +1468,7 @@ class _ContractDepositMobileCard extends StatelessWidget {
                   OutlinedButton.icon(
                     key: const Key('download-deposit-receipt-btn'),
                     onPressed: busy ? null : onDownloadReceipt,
-                    icon: const Icon(Icons.receipt_long_rounded),
+                    icon: const GlassReportIcon(size: 18),
                     label: Text(l10n.downloadDepositReceipt),
                   ),
                 ],
@@ -1075,7 +1494,7 @@ class _ContractDepositMobileCard extends StatelessWidget {
                 child: OutlinedButton.icon(
                   key: const Key('deposit-pay-vnpay-btn'),
                   onPressed: busy ? null : onPayVnpay,
-                  icon: const Icon(Icons.payment_rounded),
+                  icon: const GlassPaymentIcon(size: 18),
                   label: Text(l10n.payWithVnpay),
                 ),
               ),
@@ -1102,6 +1521,8 @@ class _QuoteLineRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bodyStyle = Theme.of(context).textTheme.bodySmall;
+    final hasNonZeroMinimums =
+        (item.minPhotos ?? 0) > 0 || (item.minVideos ?? 0) > 0;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
@@ -1111,14 +1532,20 @@ class _QuoteLineRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(item.formatDisplayLabel(), style: bodyStyle),
-                if (item.minPhotos != null || item.minVideos != null)
-                  Text(
-                    context.l10n.quoteMediaMinimums(
-                      item.minPhotos ?? 0,
-                      item.minVideos ?? 0,
+                Text(
+                  item.formatDisplayLabel(),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                if (hasNonZeroMinimums)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      context.l10n.quoteMediaMinimums(
+                        item.minPhotos ?? 0,
+                        item.minVideos ?? 0,
+                      ),
+                      style: bodyStyle,
                     ),
-                    style: bodyStyle,
                   ),
               ],
             ),
@@ -1126,7 +1553,8 @@ class _QuoteLineRow extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             formatVnd(item.resolvedTotal),
-            style: bodyStyle?.copyWith(fontWeight: FontWeight.w600),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
           ),
         ],
       ),

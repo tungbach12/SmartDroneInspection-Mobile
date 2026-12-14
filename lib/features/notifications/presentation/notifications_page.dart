@@ -11,8 +11,10 @@ import 'package:smart_drone_inspection/features/contracts/presentation/providers
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection_chat.dart';
 import 'package:smart_drone_inspection/features/notifications/domain/models/app_notification.dart';
 import 'package:smart_drone_inspection/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:smart_drone_inspection/shared/widgets/app_back_button.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 
 class NotificationsPage extends ConsumerStatefulWidget {
   const NotificationsPage({super.key});
@@ -66,8 +68,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     final chatUnreadInspections = inspectionThreads
         .where(
           (t) =>
-              t.inspectionId != null &&
-              t.unreadCountForUser(currentUserId) > 0,
+              t.inspectionId != null && t.unreadCountForUser(currentUserId) > 0,
         )
         .toList();
     final hasAnyUnreadNotif = (notifsAsync.value ?? const <AppNotification>[])
@@ -75,6 +76,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppBackButton(fallbackRoute: '/home'),
         title: Text(l10n.notificationsTitle),
         actions: [
           if (hasAnyUnreadNotif)
@@ -101,7 +103,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: l10n.searchNotificationsHint,
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: const GlassSearchIcon(size: 18),
                 suffixIcon: _search.text.isNotEmpty
                     ? IconButton(
                         onPressed: () {
@@ -162,8 +164,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                         for (final req in chatUnreadRequests) ...[
                           Card(
                             child: ListTile(
-                              leading: const Icon(
-                                Icons.chat_bubble_outline_rounded,
+                              leading: const GlassIconBadge(
+                                size: 38,
+                                borderRadius: 11,
+                                tone: GlassTone.cyan,
+                                child: GlassChatIcon(size: 18),
                               ),
                               title: Text(req.description),
                               trailing: StatusPill(
@@ -192,7 +197,12 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                         for (final thread in chatUnreadInspections) ...[
                           Card(
                             child: ListTile(
-                              leading: const Icon(Icons.forum_outlined),
+                              leading: const GlassIconBadge(
+                                size: 38,
+                                borderRadius: 11,
+                                tone: GlassTone.cyan,
+                                child: GlassChatIcon(size: 18),
+                              ),
                               title: Text(
                                 thread.assetName ??
                                     thread.counterpartName ??
@@ -221,14 +231,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                       for (final item in visible) ...[
                         Card(
                           child: ListTile(
-                            leading: Icon(
-                              item.read
-                                  ? Icons.notifications_none_rounded
-                                  : Icons.notifications_active_rounded,
-                              color: item.read
-                                  ? Theme.of(context).colorScheme.outline
-                                  : Theme.of(context).colorScheme.primary,
-                            ),
+                            leading: _NotificationGlassLeading(item: item),
                             title: Text(
                               item.title,
                               style: TextStyle(
@@ -288,6 +291,48 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _NotificationGlassLeading extends StatelessWidget {
+  const _NotificationGlassLeading({required this.item});
+
+  final AppNotification item;
+
+  @override
+  Widget build(BuildContext context) {
+    final event = item.eventType.toUpperCase();
+    final path = (item.targetPath ?? '').toLowerCase();
+    final (
+      kind,
+      tone,
+    ) = event.contains('CONTRACT') || path.contains('/requests')
+        ? (GlassIconKind.contract, GlassTone.cyan)
+        : event.contains('CHAT') ||
+              event.contains('MESSAGE') ||
+              path.contains('chat')
+        ? (GlassIconKind.chat, GlassTone.cyan)
+        : event.contains('PAY') ||
+              event.contains('DEPOSIT') ||
+              path.contains('settlement')
+        ? (GlassIconKind.payment, GlassTone.emerald)
+        : event.contains('REPORT') || path.contains('report')
+        ? (GlassIconKind.report, GlassTone.blue)
+        : event.contains('ABORT') ||
+              event.contains('CANCEL') ||
+              event.contains('REJECT')
+        ? (GlassIconKind.warning, GlassTone.amber)
+        : event.contains('INSPECTION') || path.contains('/inspections')
+        ? (GlassIconKind.inspection, GlassTone.indigo)
+        : (GlassIconKind.bell, GlassTone.amber);
+
+    return GlassIconBadge(
+      size: 38,
+      borderRadius: 11,
+      tone: tone,
+      muted: item.read,
+      child: GlassSvgIcon(kind, size: 18, tone: tone, muted: item.read),
     );
   }
 }

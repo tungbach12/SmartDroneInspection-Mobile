@@ -200,17 +200,34 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     return AuthScaffoldLayout(
       title: title,
       subtitle: subtitle,
+      heroImageAsset: (!needsSetup && !needsOtp)
+          ? 'assets/images/auth_hero_drone.jpg'
+          : null,
       footer: (!needsSetup && !needsOtp)
-          ? Center(
-              child: OutlinedButton(
-                key: const Key('go-register-btn'),
-                onPressed: _busy ? null : () => context.push('/register'),
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: scheme.surface.withValues(alpha: 0.72),
-                  side: BorderSide(color: scheme.outlineVariant),
+          ? Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 4,
+              children: [
+                Text(
+                  l10n.newCustomerPrompt,
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
-                child: Text(l10n.createAccount),
-              ),
+                TextButton(
+                  key: const Key('go-register-btn'),
+                  onPressed: _busy ? null : () => context.push('/register'),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    minimumSize: const Size(0, 34),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: Text(l10n.createAccount),
+                ),
+              ],
             )
           : null,
       child: Form(
@@ -295,18 +312,24 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         ),
         validator: (v) => (v == null || v.isEmpty) ? l10n.required : null,
       ),
-      const SizedBox(height: 6),
+      const SizedBox(height: 4),
       Align(
         alignment: Alignment.centerRight,
         child: TextButton(
           onPressed: _busy ? null : () => context.push('/forgot-password'),
           style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            minimumSize: const Size(0, 32),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            textStyle: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           child: Text(l10n.forgotPassword),
         ),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 16),
       PrimaryGradientButton(
         key: const Key('login-submit-btn'),
         label: _busy ? l10n.submitting : l10n.signIn,
@@ -430,11 +453,15 @@ class _LoginPageState extends ConsumerState<LoginPage> {
           onPressed: _busy ? null : () => _verifyOtp(challengeToken),
         ),
       ],
-      const SizedBox(height: 10),
+      const SizedBox(height: 8),
       TextButton(
         onPressed: _busy
             ? null
             : () => ref.read(authNotifierProvider.notifier).invalidateSession(),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(0, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
         child: Text(l10n.cancel),
       ),
     ];

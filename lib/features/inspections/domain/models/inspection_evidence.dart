@@ -14,6 +14,7 @@ class InspectionEvidence {
     this.isDeleted = false,
     this.locationDescription,
     this.inspectionItem,
+    this.hasThumbnail = false,
   });
 
   factory InspectionEvidence.fromJson(Map<String, dynamic> json) {
@@ -32,6 +33,7 @@ class InspectionEvidence {
       isDeleted: (json['isDeleted'] as bool?) ?? false,
       locationDescription: json['locationDescription'] as String?,
       inspectionItem: json['inspectionItem'] as String?,
+      hasThumbnail: (json['hasThumbnail'] as bool?) ?? false,
     );
   }
 
@@ -48,7 +50,9 @@ class InspectionEvidence {
   final bool isDeleted;
   final String? locationDescription;
   final String? inspectionItem;
+  final bool hasThumbnail;
 
   bool get isImage => contentType.toLowerCase().startsWith('image/');
   bool get isVideo => contentType.toLowerCase().startsWith('video/');
+  bool get hasVisualPreview => isImage || hasThumbnail;
 }

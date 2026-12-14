@@ -9,6 +9,7 @@ import 'package:smart_drone_inspection/features/assets/presentation/providers/as
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/providers/contract_providers.dart';
+import 'package:smart_drone_inspection/shared/widgets/app_back_button.dart';
 
 class CreateServiceRequestPage extends ConsumerStatefulWidget {
   const CreateServiceRequestPage({
@@ -132,7 +133,11 @@ class _CreateServiceRequestPageState
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.requestCreatedSuccess)),
         );
-        context.go('/requests/${data.id}');
+        if (context.canPop()) {
+          context.pushReplacement('/requests/${data.id}');
+        } else {
+          context.go('/requests/${data.id}');
+        }
       case ApiError(:final failure):
         setState(() => _error = describeApiFailure(context, failure));
     }
@@ -325,7 +330,10 @@ class _CreateServiceRequestPageState
     final earliestStr = _isoDate(minDate);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.newServiceRequest)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackRoute: '/requests'),
+        title: Text(l10n.newServiceRequest),
+      ),
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),

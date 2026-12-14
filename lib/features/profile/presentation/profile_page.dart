@@ -8,7 +8,9 @@ import 'package:smart_drone_inspection/core/theme/app_theme.dart';
 import 'package:smart_drone_inspection/core/theme/theme_mode_provider.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/providers/session_provider.dart';
+import 'package:smart_drone_inspection/shared/widgets/authenticated_media.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 import 'package:smart_drone_inspection/shared/widgets/motion_primitives.dart';
 
 class ProfilePage extends ConsumerStatefulWidget {
@@ -104,9 +106,8 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     setState(() => _busy = false);
     switch (res) {
       case ApiSuccess():
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l10n.profileSavedSuccess)),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.profileSavedSuccess)));
       case ApiError(:final failure):
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(describeAuthFailure(context, failure))),
@@ -281,34 +282,10 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 54,
-                                height: 54,
-                                decoration: BoxDecoration(
-                                  gradient: AppTheme.brandActionGradient,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: scheme.primary.withValues(
-                                        alpha: 0.25,
-                                      ),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: Center(
-                                  child: Text(
-                                    user.fullName.isNotEmpty
-                                        ? user.fullName[0].toUpperCase()
-                                        : 'C',
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
+                              UserAvatar(
+                                fullName: user.fullName,
+                                avatarUrl: user.avatarUrl,
+                                size: 56,
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -429,10 +406,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         initialValue: themeMode,
                         decoration: InputDecoration(
                           labelText: l10n.themeModeLabel,
-                          prefixIcon: const Icon(
-                            Icons.palette_outlined,
-                            size: 20,
-                          ),
+                          prefixIcon: const GlassPaletteIcon(size: 19),
                         ),
                         items: [
                           DropdownMenuItem(
@@ -530,7 +504,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       color: scheme.error.withValues(alpha: 0.35),
                     ),
                   ),
-                  icon: const Icon(Icons.logout_rounded),
+                  icon: const GlassLogoutIcon(size: 19),
                   label: Text(l10n.signOut),
                 ),
               ),

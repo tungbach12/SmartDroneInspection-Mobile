@@ -150,6 +150,16 @@ class AssetDocument {
   final int sizeBytes;
   final String? documentDate;
   final String createdAt;
+
+  bool get isImage {
+    final ct = contentType.toLowerCase();
+    if (ct.startsWith('image/')) return true;
+    final lower = fileName.toLowerCase();
+    return lower.endsWith('.png') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.webp');
+  }
 }
 
 class CreateAssetInput {
