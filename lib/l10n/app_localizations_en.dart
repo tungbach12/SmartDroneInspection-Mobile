@@ -642,6 +642,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get totalPaid => 'Total paid';
 
   @override
+  String get settlementPaidAfterDeposit => 'Balance paid after deposit';
+
+  @override
   String get acceptReport => 'Accept report';
 
   @override

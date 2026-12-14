@@ -210,6 +210,7 @@
   "serviceInvoiceTitle": "Service invoice",
   "amountToPay": "Amount due",
   "totalPaid": "Total paid",
+  "settlementPaidAfterDeposit": "Balance paid after deposit",
   "acceptReport": "Accept report",
   "acceptReportConfirm": "Accepting official report v{version} locks deliverable acceptance and starts payment settlement.",
   "@acceptReportConfirm": {"placeholders": {"version": {}}},

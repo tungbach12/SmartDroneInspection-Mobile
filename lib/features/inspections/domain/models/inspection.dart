@@ -395,12 +395,11 @@ class ReportPaymentStatus {
 
   bool get isPaymentDue => paymentStatus.toUpperCase() == 'PAYMENT_DUE';
 
-  /// True once the Net-15 window has lapsed (used for the compact overdue chip).
+  /// True when a payable invoice has passed the deadline stored by the server.
   bool isPaymentOverdue([DateTime? now]) {
-    if (paymentDueAt == null) return false;
-    final due = DateTime.tryParse(paymentDueAt!)?.toLocal();
-    if (due == null) return false;
-    return !(now ?? DateTime.now()).isBefore(due);
+    if (paid || !isPaymentDue || paymentDueAt == null) return false;
+    final due = DateTime.tryParse(paymentDueAt!);
+    return due != null && (now ?? DateTime.now()).isAfter(due);
   }
 }
 
