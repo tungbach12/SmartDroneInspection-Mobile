@@ -11,7 +11,9 @@ import 'package:smart_drone_inspection/features/contracts/presentation/providers
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/providers/inspections_provider.dart';
 import 'package:smart_drone_inspection/features/notifications/presentation/providers/notification_providers.dart';
+import 'package:smart_drone_inspection/shared/widgets/authenticated_media.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 import 'package:smart_drone_inspection/shared/widgets/motion_primitives.dart';
 import 'package:smart_drone_inspection/shared/widgets/sdi_logo_mark.dart';
 
@@ -56,9 +58,7 @@ class CustomerDashboardPage extends ConsumerWidget {
     final activeAssetsCount = assets.where((a) => a.isActive).length;
     final inProgressCount = inspections
         .where(
-          (i) =>
-              !i.hasPublishedReport &&
-              i.status.toUpperCase() != 'CANCELLED',
+          (i) => !i.hasPublishedReport && i.status.toUpperCase() != 'CANCELLED',
         )
         .length;
     final publishedReportsCount = inspections
@@ -88,7 +88,7 @@ class CustomerDashboardPage extends ConsumerWidget {
               icon: Badge.count(
                 count: unreadTotal,
                 isLabelVisible: unreadTotal > 0,
-                child: const Icon(Icons.notifications_outlined, size: 21),
+                child: const GlassBellIcon(size: 21),
               ),
             ),
           ),
@@ -120,29 +120,29 @@ class CustomerDashboardPage extends ConsumerWidget {
                   _KpiCard(
                     label: l10n.kpiRegisteredAssets,
                     value: '$activeAssetsCount / ${assets.length}',
-                    icon: Icons.domain_rounded,
-                    tone: StatusTone.primary,
+                    glassKind: GlassIconKind.asset,
+                    glassTone: GlassTone.blue,
                     onTap: () => context.go('/assets'),
                   ),
                   _KpiCard(
                     label: l10n.kpiInProgress,
                     value: '$inProgressCount',
-                    icon: Icons.flight_takeoff_rounded,
-                    tone: StatusTone.warning,
+                    glassKind: GlassIconKind.drone,
+                    glassTone: GlassTone.cyan,
                     onTap: () => context.go('/inspections'),
                   ),
                   _KpiCard(
                     label: l10n.kpiOfficialReports,
                     value: '$publishedReportsCount',
-                    icon: Icons.description_rounded,
-                    tone: StatusTone.primary,
+                    glassKind: GlassIconKind.report,
+                    glassTone: GlassTone.indigo,
                     onTap: () => context.go('/inspections'),
                   ),
                   _KpiCard(
                     label: l10n.kpiSettledFees,
                     value: '$settledCount',
-                    icon: Icons.verified_rounded,
-                    tone: StatusTone.success,
+                    glassKind: GlassIconKind.payment,
+                    glassTone: GlassTone.emerald,
                     onTap: () => context.go('/inspections'),
                   ),
                 ],
@@ -194,6 +194,7 @@ class CustomerDashboardPage extends ConsumerWidget {
                         builder: (context) {
                           final payStatus = resolvedPayStatus(item);
                           return _DashboardItemRow(
+                            assetId: item.assetId,
                             icon: Icons.flight_takeoff_rounded,
                             tone: statusToneForCode(
                               item.hasPublishedReport ? payStatus : item.status,
@@ -210,7 +211,8 @@ class CustomerDashboardPage extends ConsumerWidget {
                             pillTone: statusToneForCode(
                               item.hasPublishedReport ? payStatus : item.status,
                             ),
-                            onTap: () => context.push('/inspections/${item.id}'),
+                            onTap: () =>
+                                context.push('/inspections/${item.id}'),
                           );
                         },
                       ),
@@ -237,6 +239,9 @@ class CustomerDashboardPage extends ConsumerWidget {
             else
               for (final req in requests.take(2)) ...[
                 _DashboardItemRow(
+                  assetId: req.requestAssets.isNotEmpty
+                      ? req.requestAssets.first.assetId
+                      : req.assetId,
                   icon: Icons.assignment_outlined,
                   tone: statusToneForCode(req.effectiveStatus),
                   title: assetById[req.assetId]?.name ?? req.description,
@@ -267,6 +272,7 @@ class CustomerDashboardPage extends ConsumerWidget {
             else
               for (final asset in assets.take(4)) ...[
                 _DashboardItemRow(
+                  assetId: asset.id,
                   icon: Icons.domain_rounded,
                   tone: statusToneForCode(asset.status),
                   title: asset.name,
@@ -289,15 +295,15 @@ class _KpiCard extends StatelessWidget {
   const _KpiCard({
     required this.label,
     required this.value,
-    required this.icon,
-    required this.tone,
+    required this.glassKind,
+    required this.glassTone,
     this.onTap,
   });
 
   final String label;
   final String value;
-  final IconData icon;
-  final StatusTone tone;
+  final GlassIconKind glassKind;
+  final GlassTone glassTone;
   final VoidCallback? onTap;
 
   @override
@@ -321,7 +327,12 @@ class _KpiCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  LeadingGlyphBadge(icon: icon, tone: tone, size: 30),
+                  GlassIconBadge(
+                    size: 32,
+                    borderRadius: 10,
+                    tone: glassTone,
+                    child: GlassSvgIcon(glassKind, size: 17, tone: glassTone),
+                  ),
                   const Spacer(),
                   Icon(
                     Icons.arrow_outward_rounded,
@@ -366,6 +377,7 @@ class _KpiCard extends StatelessWidget {
 
 class _DashboardItemRow extends StatelessWidget {
   const _DashboardItemRow({
+    required this.assetId,
     required this.icon,
     required this.tone,
     required this.title,
@@ -375,6 +387,7 @@ class _DashboardItemRow extends StatelessWidget {
     required this.onTap,
   });
 
+  final String assetId;
   final IconData icon;
   final StatusTone tone;
   final String title;
@@ -393,7 +406,12 @@ class _DashboardItemRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
           child: Row(
             children: [
-              LeadingGlyphBadge(icon: icon, tone: tone, size: 38),
+              AssetPhotoThumbnail(
+                assetId: assetId,
+                size: 42,
+                fallbackIcon: icon,
+                fallbackTone: tone,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

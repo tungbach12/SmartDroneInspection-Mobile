@@ -11,6 +11,7 @@ import 'package:smart_drone_inspection/features/auth/presentation/providers/sess
 import 'package:smart_drone_inspection/features/inspections/data/inspection_repository.dart';
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection_chat.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/providers/inspection_detail_provider.dart';
+import 'package:smart_drone_inspection/shared/widgets/app_back_button.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
 
@@ -166,6 +167,9 @@ class _InspectionChatPageState extends ConsumerState<InspectionChatPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton(
+          fallbackRoute: '/inspections/${widget.inspectionId}',
+        ),
         title: Text(l10n.inspectionChatTitle),
         actions: [
           IconButton(

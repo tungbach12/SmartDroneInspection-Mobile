@@ -171,6 +171,14 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                     context.go('/login');
                   }
                 },
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
                 child: Text(l10n.alreadyHaveAccount),
               ),
             )
@@ -387,6 +395,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                             onPressed: _countdown > 0 || _sendingOtp
                                 ? null
                                 : _sendOtp,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
                             child: Text(
                               _countdown > 0
                                   ? l10n.otpResendCountdown(_countdown)
@@ -396,6 +408,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                           TextButton(
                             onPressed: () =>
                                 setState(() => _challengeToken = null),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(0, 36),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
                             child: Text(l10n.cancel),
                           ),
                         ],

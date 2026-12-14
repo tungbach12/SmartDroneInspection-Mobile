@@ -366,5 +366,30 @@ void main() {
       expect(find.text('Field evidence uploaded.'), findsOneWidget);
       expect(find.text('site.jpg'), findsOneWidget);
     });
+
+    test('parseCustomerFieldSessionSummary strips internal drone SOPs and keeps inspected items', () {
+      const session = FieldSessionSummary(
+        id: 'fs-1',
+        status: 'FIELD_COMPLETED',
+        preFlightChecklistNote: '[✓] Airframe, propellers & mounting secure',
+        outcomeNotes:
+            '[✓] Aircraft landed cleanly & propulsion/power completely disarmed · '
+            '[✓] Motors, ESCs & batteries checked for abnormal heat or swelling · '
+            '[✓] Inspected: Mố cầu & Trụ đỡ (Abutments & Piers) · '
+            '[!] Inspected: Dầm chính & Dầm biên',
+      );
+
+      final parsed = parseCustomerFieldSessionSummary(session);
+      expect(parsed.reason, isNull);
+      expect(parsed.inspectedItems.length, 2);
+      expect(parsed.inspectedItems[0], (
+        label: 'Mố cầu & Trụ đỡ (Abutments & Piers)',
+        completed: true,
+      ));
+      expect(parsed.inspectedItems[1], (
+        label: 'Dầm chính & Dầm biên',
+        completed: false,
+      ));
+    });
   });
 }

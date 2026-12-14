@@ -8,6 +8,7 @@ import 'package:smart_drone_inspection/features/auth/presentation/providers/sess
 import 'package:smart_drone_inspection/features/contracts/data/contract_repository.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/providers/contract_providers.dart';
+import 'package:smart_drone_inspection/shared/widgets/app_back_button.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
 
@@ -79,6 +80,7 @@ class _OrderChatPageState extends ConsumerState<OrderChatPage> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: AppBackButton(fallbackRoute: '/requests/${widget.requestId}'),
         title: Text(l10n.orderChatTitle),
         actions: [
           IconButton(

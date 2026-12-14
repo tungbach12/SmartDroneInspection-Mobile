@@ -20,6 +20,8 @@ import 'package:smart_drone_inspection/features/inspections/presentation/inspect
 import 'package:smart_drone_inspection/features/inspections/presentation/inspections_page.dart';
 import 'package:smart_drone_inspection/features/notifications/presentation/notifications_page.dart';
 import 'package:smart_drone_inspection/features/profile/presentation/profile_page.dart';
+import 'package:smart_drone_inspection/shared/widgets/app_back_button.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 
 CustomTransitionPage<void> _buildSmoothPage({
   required GoRouterState state,
@@ -306,28 +308,28 @@ class AppScaffold extends StatelessWidget {
           ),
           destinations: [
             NavigationDestination(
-              icon: const Icon(Icons.dashboard_outlined),
-              selectedIcon: const Icon(Icons.dashboard_rounded),
+              icon: const GlassDashboardIcon(size: 22, muted: true),
+              selectedIcon: const GlassDashboardIcon(size: 22),
               label: l10n.navDashboard,
             ),
             NavigationDestination(
-              icon: const Icon(Icons.domain_outlined),
-              selectedIcon: const Icon(Icons.domain_rounded),
+              icon: const GlassAssetIcon(size: 22, muted: true),
+              selectedIcon: const GlassAssetIcon(size: 22),
               label: l10n.navAssets,
             ),
             NavigationDestination(
-              icon: const Icon(Icons.assignment_outlined),
-              selectedIcon: const Icon(Icons.assignment_rounded),
+              icon: const GlassContractIcon(size: 22, muted: true),
+              selectedIcon: const GlassContractIcon(size: 22),
               label: l10n.navRequests,
             ),
             NavigationDestination(
-              icon: const Icon(Icons.flight_takeoff_outlined),
-              selectedIcon: const Icon(Icons.flight_takeoff_rounded),
+              icon: const GlassInspectionIcon(size: 22, muted: true),
+              selectedIcon: const GlassInspectionIcon(size: 22),
               label: l10n.navInspections,
             ),
             NavigationDestination(
-              icon: const Icon(Icons.person_outline_rounded),
-              selectedIcon: const Icon(Icons.person_rounded),
+              icon: const GlassUserIcon(size: 22, muted: true),
+              selectedIcon: const GlassUserIcon(size: 22),
               label: l10n.navAccount,
             ),
           ],
@@ -342,9 +344,26 @@ class NotFoundScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
-      appBar: AppBar(title: Text(context.l10n.notFound)),
-      body: Center(child: Text(context.l10n.pageNotFound)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackRoute: '/home'),
+        title: Text(l10n.notFound),
+      ),
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.pageNotFound),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => GoRouter.maybeOf(context)?.go('/home'),
+              icon: const Icon(Icons.home_outlined),
+              label: Text(l10n.navDashboard),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

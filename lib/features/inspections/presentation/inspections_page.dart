@@ -10,7 +10,9 @@ import 'package:smart_drone_inspection/features/contracts/presentation/providers
 import 'package:smart_drone_inspection/features/inspections/domain/models/inspection.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/providers/inspections_provider.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
+import 'package:smart_drone_inspection/shared/widgets/authenticated_media.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 
 class InspectionsPage extends ConsumerStatefulWidget {
   const InspectionsPage({super.key});
@@ -58,7 +60,7 @@ class _InspectionsPageState extends ConsumerState<InspectionsPage> {
           IconButton(
             tooltip: l10n.notificationsTitle,
             onPressed: () => context.push('/notifications'),
-            icon: const Icon(Icons.notifications_outlined),
+            icon: const GlassBellIcon(size: 21),
           ),
         ],
       ),
@@ -71,7 +73,7 @@ class _InspectionsPageState extends ConsumerState<InspectionsPage> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: l10n.searchRequestsHint,
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: const GlassSearchIcon(size: 18),
                 suffixIcon: _search.text.isNotEmpty
                     ? IconButton(
                         onPressed: () {
@@ -210,10 +212,14 @@ class _InspectionsPageState extends ConsumerState<InspectionsPage> {
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    LeadingGlyphBadge(
-                                      icon: Icons.flight_takeoff_rounded,
-                                      tone: statusToneForCode(row.status),
-                                      size: 40,
+                                    AssetPhotoThumbnail(
+                                      assetId: row.assetId,
+                                      size: 46,
+                                      fallbackIcon:
+                                          Icons.flight_takeoff_rounded,
+                                      fallbackTone: statusToneForCode(
+                                        row.status,
+                                      ),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(

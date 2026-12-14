@@ -9,7 +9,9 @@ import 'package:smart_drone_inspection/features/auth/presentation/providers/sess
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/providers/contract_providers.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
+import 'package:smart_drone_inspection/shared/widgets/authenticated_media.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 
 class ContractsPage extends ConsumerStatefulWidget {
   const ContractsPage({super.key});
@@ -43,7 +45,7 @@ class _ContractsPageState extends ConsumerState<ContractsPage> {
           IconButton(
             tooltip: l10n.notificationsTitle,
             onPressed: () => context.push('/notifications'),
-            icon: const Icon(Icons.notifications_outlined),
+            icon: const GlassBellIcon(size: 21),
           ),
         ],
       ),
@@ -65,7 +67,7 @@ class _ContractsPageState extends ConsumerState<ContractsPage> {
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 hintText: l10n.searchRequestsHint,
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: const GlassSearchIcon(size: 18),
                 suffixIcon: _search.text.isNotEmpty
                     ? IconButton(
                         onPressed: () {
@@ -175,10 +177,13 @@ class _ContractsPageState extends ConsumerState<ContractsPage> {
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    LeadingGlyphBadge(
-                                      icon: Icons.assignment_outlined,
-                                      tone: statusToneForCode(status),
-                                      size: 40,
+                                    AssetPhotoThumbnail(
+                                      assetId: req.requestAssets.isNotEmpty
+                                          ? req.requestAssets.first.assetId
+                                          : req.assetId,
+                                      size: 44,
+                                      fallbackIcon: Icons.assignment_outlined,
+                                      fallbackTone: statusToneForCode(status),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(

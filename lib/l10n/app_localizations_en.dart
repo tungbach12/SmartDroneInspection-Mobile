@@ -89,7 +89,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signInSubtitle =>
-      'Sign in to manage assets, service requests, official reports, and payments.';
+      'Manage assets, requests, reports, and payments.';
 
   @override
   String get authRegisterSubtitle =>
@@ -1239,4 +1239,53 @@ class AppLocalizationsEn extends AppLocalizations {
   String quoteMediaMinimums(int photos, int videos) {
     return 'Minimum photos $photos · Minimum videos $videos';
   }
+
+  @override
+  String get newCustomerPrompt => 'New here?';
+
+  @override
+  String get assetDetailTitle => 'Asset Detail';
+
+  @override
+  String get requestInspectionAction => 'Request inspection';
+
+  @override
+  String get technicalSpecsTitle => 'Specifications & boundary';
+
+  @override
+  String get heightLabel => 'Height';
+
+  @override
+  String get footprintLabel => 'Footprint area';
+
+  @override
+  String get coordinatesLabel => 'Coordinates';
+
+  @override
+  String get inspectionCheckpointsTitle => 'Inspection checkpoints';
+
+  @override
+  String get descriptionLabel => 'Description';
+
+  @override
+  String get documentsAndPhotosTitle => 'Documents & photos';
+
+  @override
+  String get docTypeAssetPhoto => 'Asset photo';
+
+  @override
+  String lineItemsSummaryTitle(int count) {
+    return 'Line items ($count)';
+  }
+
+  @override
+  String get quoteAwaitingNotice =>
+      'Manager is reviewing your scope and will send a quotation shortly.';
+
+  @override
+  String get contractReadyAfterAccept =>
+      'Signed contract will be uploaded after you accept the quotation.';
+
+  @override
+  String get stepContractShort => 'Contract';
 }
