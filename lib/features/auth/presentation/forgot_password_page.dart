@@ -114,6 +114,11 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
               context.go('/login');
             }
           },
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: const Size(0, 36),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
           child: Text(l10n.alreadyHaveAccount),
         ),
       ),

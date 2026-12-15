@@ -89,7 +89,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get signInSubtitle =>
-      'Đăng nhập để quản lý tài sản, yêu cầu dịch vụ, báo cáo chính thức và thanh toán.';
+      'Quản lý tài sản, yêu cầu, báo cáo và thanh toán.';
 
   @override
   String get authRegisterSubtitle =>
@@ -1249,4 +1249,53 @@ class AppLocalizationsVi extends AppLocalizations {
   String quoteMediaMinimums(int photos, int videos) {
     return 'Ảnh tối thiểu $photos · Video tối thiểu $videos';
   }
+
+  @override
+  String get newCustomerPrompt => 'Chưa có tài khoản?';
+
+  @override
+  String get assetDetailTitle => 'Chi tiết tài sản';
+
+  @override
+  String get requestInspectionAction => 'Đặt lịch kiểm định';
+
+  @override
+  String get technicalSpecsTitle => 'Thông số & Ranh giới';
+
+  @override
+  String get heightLabel => 'Chiều cao';
+
+  @override
+  String get footprintLabel => 'Diện tích mặt bằng';
+
+  @override
+  String get coordinatesLabel => 'Tọa độ';
+
+  @override
+  String get inspectionCheckpointsTitle => 'Hạng mục kiểm định';
+
+  @override
+  String get descriptionLabel => 'Mô tả kỹ thuật';
+
+  @override
+  String get documentsAndPhotosTitle => 'Tài liệu & Hình ảnh';
+
+  @override
+  String get docTypeAssetPhoto => 'Ảnh công trình';
+
+  @override
+  String lineItemsSummaryTitle(int count) {
+    return 'Chi tiết hạng mục ($count)';
+  }
+
+  @override
+  String get quoteAwaitingNotice =>
+      'Quản lý đang xem xét yêu cầu và sẽ gửi báo giá chi tiết sớm nhất.';
+
+  @override
+  String get contractReadyAfterAccept =>
+      'Hợp đồng đã ký sẽ được cập nhật sau khi bạn duyệt báo giá.';
+
+  @override
+  String get stepContractShort => 'Hợp đồng';
 }

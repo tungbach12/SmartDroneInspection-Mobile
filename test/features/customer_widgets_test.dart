@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_drone_inspection/core/network/api_failure.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
 import 'package:smart_drone_inspection/features/assets/domain/models/asset.dart';
+import 'package:smart_drone_inspection/features/assets/presentation/pages/asset_detail_page.dart';
 import 'package:smart_drone_inspection/features/assets/presentation/providers/asset_list_provider.dart';
 import 'package:smart_drone_inspection/features/auth/domain/models/auth_session.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/forgot_password_page.dart';
@@ -1032,6 +1033,97 @@ void main() {
         find.byKey(const Key('profile-finance-history-tile')),
         findsOneWidget,
       );
+    },
+  );
+
+  testWidgets(
+    'AssetDetailPage wraps long airspace alert without overflow and exposes clean specs/actions',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const asset = Asset(
+        id: 'asset-nfz-1',
+        code: 'LA-BRIDGE-04',
+        name: 'Cầu Vượt Cảng Quốc tế Long An',
+        locationText: 'Tỉnh lộ 830, Cần Giuộc, Long An',
+        latitude: 10.8188,
+        longitude: 106.6519,
+        status: 'ACTIVE',
+        categoryId: 'cat-1',
+        createdAt: '2026-11-01T00:00:00Z',
+        structureHeightMeters: 38,
+        footprintAreaSquareMeters: 11200,
+        description: 'Cầu dẫn bê tông dự ứng lực.',
+        inspectionItems: ['Mố cầu', 'Dầm chính'],
+      );
+
+      await tester.pumpWidget(
+        _wrapApp(const AssetDetailPage(assetId: 'asset-nfz-1'), [
+          assetDetailProvider('asset-nfz-1').overrideWith((ref) async => asset),
+          assetDocumentsProvider('asset-nfz-1')
+              .overrideWith((ref) async => const <AssetDocument>[]),
+          assetCategoriesProvider.overrideWith(
+            (ref) async => const [
+              AssetCategory(id: 'cat-1', code: 'BRIDGE', name: 'Bridge'),
+            ],
+          ),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Asset Detail'), findsOneWidget);
+      expect(find.text('38 m'), findsOneWidget);
+      expect(find.text('11,200 m²'), findsOneWidget);
+      expect(find.text('Bridge'), findsOneWidget);
+      expect(find.text('Mố cầu'), findsOneWidget);
+      expect(find.byKey(const Key('asset-edit-btn')), findsOneWidget);
+      expect(find.byKey(const Key('asset-more-menu-btn')), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ServiceRequestDetailPage hides zero media minimums and shows chat action in AppBar',
+    (tester) async {
+      final request = ServiceRequest.fromJson({
+        'id': 'req-zero-mins',
+        'assetId': 'asset-1',
+        'description': 'Tower inspection',
+        'requestedFrom': '2026-12-31',
+        'windowStart': '08:00:00',
+        'windowEnd': '17:00:00',
+        'status': 'QUOTED',
+        'currentQuote': {
+          'id': 'quote-1',
+          'pricePerOccurrenceVnd': 2500000,
+          'lineItems': [
+            {
+              'itemLabel': 'Concrete foundation',
+              'unitPriceVnd': 2500000,
+              'minPhotos': 0,
+              'minVideos': 0,
+            },
+          ],
+        },
+      });
+
+      await tester.pumpWidget(
+        _wrapApp(ServiceRequestDetailPage(requestId: request.id), [
+          assetListProvider.overrideWith(() => _StubAssetsNotifier(const [])),
+          contractDepositRateProvider.overrideWith((ref) async => 30),
+          serviceRequestDetailProvider(request.id)
+              .overrideWith((ref) async => request),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('service-request-chat-btn')), findsOneWidget);
+      expect(find.text('Concrete foundation'), findsOneWidget);
+      expect(find.textContaining('Minimum photos 0'), findsNothing);
+      expect(find.textContaining('08:00–17:00'), findsOneWidget);
     },
   );
 }

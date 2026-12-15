@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
 import 'package:smart_drone_inspection/core/theme/app_theme.dart';
 import 'package:smart_drone_inspection/shared/widgets/brand_loading_view.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 
 class CenteredSpinner extends StatelessWidget {
   const CenteredSpinner({super.key, this.message});
@@ -39,24 +40,20 @@ class ErrorRetryWidget extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final scheme = Theme.of(context).colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                color: scheme.error.withValues(alpha: 0.1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.error_outline_rounded,
+            const GlassIconBadge(
+              size: 58,
+              borderRadius: 16,
+              tone: GlassTone.rose,
+              child: GlassSvgIcon(
+                GlassIconKind.warning,
                 size: 28,
-                color: scheme.error,
+                tone: GlassTone.rose,
               ),
             ),
             const SizedBox(height: 14),
@@ -96,31 +93,18 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final glassKind = _glassKindForMaterialIcon(icon);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    scheme.primary.withValues(alpha: 0.12),
-                    scheme.secondary.withValues(alpha: 0.08),
-                  ],
-                ),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: scheme.primary.withValues(alpha: 0.18),
-                ),
-              ),
-              child: Icon(icon, size: 30, color: scheme.primary),
+            GlassIconBadge(
+              size: 68,
+              borderRadius: 18,
+              tone: defaultToneForGlassIcon(glassKind),
+              child: GlassSvgIcon(glassKind, size: 32),
             ),
             const SizedBox(height: 14),
             Text(
@@ -204,30 +188,37 @@ class StatusPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
         border: Border.all(color: fg.withValues(alpha: 0.22)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 13, color: fg),
-            const SizedBox(width: 5),
-          ] else if (showDot) ...[
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
-            ),
-            const SizedBox(width: 5),
-          ],
-          Text(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final text = Text(
             label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: fg,
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              height: 1.1,
+              height: 1.15,
             ),
-          ),
-        ],
+          );
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 13, color: fg),
+                const SizedBox(width: 5),
+              ] else if (showDot) ...[
+                Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(color: fg, shape: BoxShape.circle),
+                ),
+                const SizedBox(width: 5),
+              ],
+              if (constraints.hasBoundedWidth) Flexible(child: text) else text,
+            ],
+          );
+        },
       ),
     );
   }
@@ -248,18 +239,57 @@ class LeadingGlyphBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = statusColorsForTone(context, tone);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: fg.withValues(alpha: 0.18)),
-      ),
-      child: Icon(icon, size: size * 0.5, color: fg),
+    final glassKind = _glassKindForMaterialIcon(icon);
+    final glassTone = _glassToneForStatusTone(tone);
+    return GlassIconBadge(
+      size: size,
+      borderRadius: size >= 40 ? 12 : 10,
+      tone: glassTone,
+      child: GlassSvgIcon(glassKind, size: size * 0.52, tone: glassTone),
     );
   }
+}
+
+GlassTone _glassToneForStatusTone(StatusTone tone) => switch (tone) {
+  StatusTone.primary => GlassTone.blue,
+  StatusTone.success => GlassTone.emerald,
+  StatusTone.warning => GlassTone.amber,
+  StatusTone.danger => GlassTone.rose,
+  StatusTone.neutral => GlassTone.slate,
+};
+
+GlassIconKind _glassKindForMaterialIcon(IconData icon) {
+  if (icon == Icons.domain_rounded || icon == Icons.domain_outlined) {
+    return GlassIconKind.asset;
+  }
+  if (icon == Icons.flight_takeoff_rounded) {
+    return GlassIconKind.drone;
+  }
+  if (icon == Icons.assignment_outlined || icon == Icons.assignment_rounded) {
+    return GlassIconKind.contract;
+  }
+  if (icon == Icons.receipt_long_rounded ||
+      icon == Icons.receipt_long_outlined) {
+    return GlassIconKind.payment;
+  }
+  if (icon == Icons.lock_reset_rounded) {
+    return GlassIconKind.security;
+  }
+  if (icon == Icons.devices_other_rounded) {
+    return GlassIconKind.logout;
+  }
+  if (icon == Icons.description_outlined || icon == Icons.description_rounded) {
+    return GlassIconKind.report;
+  }
+  if (icon == Icons.notifications_none_rounded ||
+      icon == Icons.notifications_outlined) {
+    return GlassIconKind.bell;
+  }
+  if (icon == Icons.chat_bubble_outline_rounded ||
+      icon == Icons.chat_outlined) {
+    return GlassIconKind.chat;
+  }
+  return GlassIconKind.inbox;
 }
 
 StatusTone statusToneForCode(String? code) =>

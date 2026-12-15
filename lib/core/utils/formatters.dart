@@ -18,6 +18,29 @@ String formatVnd(num? amount, {String suffix = ' ₫'}) {
   return '${negative ? '-' : ''}${buf.toString()}$suffix';
 }
 
+/// Formats numeric structure measurements cleanly (e.g. `11200.0` -> `11,200`).
+String formatMetricNumber(num? value) {
+  if (value == null) return '—';
+  if (value == value.roundToDouble()) {
+    return formatVnd(value.round(), suffix: '');
+  }
+  final intPart = value.truncate();
+  final frac = (value - intPart).abs().toStringAsFixed(2);
+  final trimmedFrac = frac
+      .replaceFirst('0.', '.')
+      .replaceAll(RegExp(r'0+$'), '')
+      .replaceFirst(RegExp(r'\.$'), '');
+  return '${formatVnd(intPart, suffix: '')}$trimmedFrac';
+}
+
+/// Normalizes `HH:mm:ss` API time strings to `HH:mm`.
+String formatClockShort(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return '—';
+  final trimmed = raw.trim();
+  final match = RegExp(r'^(\d{1,2}:\d{2}):\d{2}$').firstMatch(trimmed);
+  return match != null ? match.group(1)! : trimmed;
+}
+
 String formatDateShort(String? iso) {
   if (iso == null || iso.trim().isEmpty) return '—';
   final dt = DateTime.tryParse(iso)?.toLocal();

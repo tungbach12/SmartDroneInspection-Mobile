@@ -9,8 +9,10 @@ import 'package:smart_drone_inspection/features/auth/presentation/auth_error_hel
 import 'package:smart_drone_inspection/features/contracts/data/contract_repository.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/finance_history.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/providers/contract_providers.dart';
+import 'package:smart_drone_inspection/shared/widgets/app_back_button.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 
 class FinanceHistoryPage extends ConsumerStatefulWidget {
   const FinanceHistoryPage({super.key});
@@ -130,7 +132,10 @@ class _FinanceHistoryPageState extends ConsumerState<FinanceHistoryPage> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.financeHistoryTitle)),
+      appBar: AppBar(
+        leading: const AppBackButton(fallbackRoute: '/profile'),
+        title: Text(l10n.financeHistoryTitle),
+      ),
       body: Column(
         children: [
           Padding(
@@ -141,7 +146,7 @@ class _FinanceHistoryPageState extends ConsumerState<FinanceHistoryPage> {
                   controller: _searchCtrl,
                   decoration: InputDecoration(
                     hintText: l10n.search,
-                    prefixIcon: const Icon(Icons.search_rounded),
+                    prefixIcon: const GlassSearchIcon(size: 18),
                     isDense: true,
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(

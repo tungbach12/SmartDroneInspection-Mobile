@@ -11,7 +11,9 @@ import 'package:smart_drone_inspection/features/assets/presentation/providers/as
 import 'package:smart_drone_inspection/features/assets/presentation/widgets/polygon_preview_card.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
+import 'package:smart_drone_inspection/shared/widgets/authenticated_media.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 
 class AssetsPage extends ConsumerStatefulWidget {
   const AssetsPage({super.key});
@@ -48,7 +50,7 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
           IconButton(
             tooltip: l10n.notificationsTitle,
             onPressed: () => context.push('/notifications'),
-            icon: const Icon(Icons.notifications_outlined),
+            icon: const GlassBellIcon(size: 21),
           ),
         ],
       ),
@@ -70,7 +72,7 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
               onChanged: (value) => setState(() {}),
               decoration: InputDecoration(
                 hintText: l10n.searchAssetsHint,
-                prefixIcon: const Icon(Icons.search_rounded),
+                prefixIcon: const GlassSearchIcon(size: 18),
                 suffixIcon: _search.text.isNotEmpty
                     ? IconButton(
                         onPressed: () {
@@ -185,10 +187,13 @@ class _AssetsPageState extends ConsumerState<AssetsPage> {
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    LeadingGlyphBadge(
-                                      icon: Icons.domain_rounded,
-                                      tone: statusToneForCode(asset.status),
-                                      size: 40,
+                                    AssetPhotoThumbnail(
+                                      assetId: asset.id,
+                                      size: 46,
+                                      fallbackIcon: Icons.domain_rounded,
+                                      fallbackTone: statusToneForCode(
+                                        asset.status,
+                                      ),
                                     ),
                                     const SizedBox(width: 12),
                                     Expanded(

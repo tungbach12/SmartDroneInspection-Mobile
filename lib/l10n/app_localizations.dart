@@ -257,7 +257,7 @@ abstract class AppLocalizations {
   /// No description provided for @signInSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Sign in to manage assets, service requests, official reports, and payments.'**
+  /// **'Manage assets, requests, reports, and payments.'**
   String get signInSubtitle;
 
   /// No description provided for @authRegisterSubtitle.
@@ -2335,6 +2335,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Minimum photos {photos} · Minimum videos {videos}'**
   String quoteMediaMinimums(int photos, int videos);
+
+  /// No description provided for @newCustomerPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'New here?'**
+  String get newCustomerPrompt;
+
+  /// No description provided for @assetDetailTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Asset Detail'**
+  String get assetDetailTitle;
+
+  /// No description provided for @requestInspectionAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Request inspection'**
+  String get requestInspectionAction;
+
+  /// No description provided for @technicalSpecsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Specifications & boundary'**
+  String get technicalSpecsTitle;
+
+  /// No description provided for @heightLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Height'**
+  String get heightLabel;
+
+  /// No description provided for @footprintLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Footprint area'**
+  String get footprintLabel;
+
+  /// No description provided for @coordinatesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Coordinates'**
+  String get coordinatesLabel;
+
+  /// No description provided for @inspectionCheckpointsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspection checkpoints'**
+  String get inspectionCheckpointsTitle;
+
+  /// No description provided for @descriptionLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Description'**
+  String get descriptionLabel;
+
+  /// No description provided for @documentsAndPhotosTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents & photos'**
+  String get documentsAndPhotosTitle;
+
+  /// No description provided for @docTypeAssetPhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Asset photo'**
+  String get docTypeAssetPhoto;
+
+  /// No description provided for @lineItemsSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Line items ({count})'**
+  String lineItemsSummaryTitle(int count);
+
+  /// No description provided for @quoteAwaitingNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Manager is reviewing your scope and will send a quotation shortly.'**
+  String get quoteAwaitingNotice;
+
+  /// No description provided for @contractReadyAfterAccept.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed contract will be uploaded after you accept the quotation.'**
+  String get contractReadyAfterAccept;
+
+  /// No description provided for @stepContractShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Contract'**
+  String get stepContractShort;
 }
 
 class _AppLocalizationsDelegate

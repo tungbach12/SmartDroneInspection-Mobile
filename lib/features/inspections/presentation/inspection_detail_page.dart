@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:smart_drone_inspection/core/localization/app_localizations_context.dart';
 import 'package:smart_drone_inspection/core/network/api_result.dart';
+import 'package:smart_drone_inspection/core/theme/app_theme.dart';
 import 'package:smart_drone_inspection/core/utils/formatters.dart';
 import 'package:smart_drone_inspection/features/auth/presentation/auth_error_helper.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/order_chat_page.dart';
@@ -18,8 +19,11 @@ import 'package:smart_drone_inspection/features/inspections/presentation/widgets
 import 'package:smart_drone_inspection/features/inspections/presentation/widgets/knowledge_references_strip.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/widgets/sepay_qr_dialog.dart';
 import 'package:smart_drone_inspection/features/inspections/presentation/providers/inspections_provider.dart';
+import 'package:smart_drone_inspection/shared/widgets/app_back_button.dart';
 import 'package:smart_drone_inspection/shared/widgets/async_value_widget.dart';
+import 'package:smart_drone_inspection/shared/widgets/authenticated_media.dart';
 import 'package:smart_drone_inspection/shared/widgets/common_widgets.dart';
+import 'package:smart_drone_inspection/shared/widgets/gradient_glass_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class InspectionDetailPage extends ConsumerStatefulWidget {
@@ -69,9 +73,14 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
             context: context,
             builder: (ctx) => AlertDialog(
               title: Text(item.fileName),
-              content: ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: Image.memory(data, fit: BoxFit.contain),
+              content: ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 420),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: InteractiveViewer(
+                    child: Image.memory(data, fit: BoxFit.contain),
+                  ),
+                ),
               ),
               actions: [
                 TextButton(
@@ -462,17 +471,18 @@ class _InspectionDetailPageState extends ConsumerState<InspectionDetailPage> {
       initialIndex: widget.initialTab.clamp(0, 2),
       child: Scaffold(
         appBar: AppBar(
+          leading: const AppBackButton(fallbackRoute: '/inspections'),
           title: Text(l10n.inspectionDetailTitle),
           actions: [
             IconButton(
               key: const Key('inspection-chat-btn'),
               tooltip: l10n.inspectionChatTitle,
-              icon: const Icon(Icons.chat_bubble_outline_rounded),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      InspectionChatPage(inspectionId: widget.inspectionId),
-                ),
+              icon: const GlassChatIcon(size: 21),
+              onPressed: () => pushRouteOrPage(
+                context,
+                location: '/inspections/${widget.inspectionId}/chat',
+                fallbackBuilder: (_) =>
+                    InspectionChatPage(inspectionId: widget.inspectionId),
               ),
             ),
           ],
@@ -716,6 +726,13 @@ class _TrackingTab extends StatelessWidget {
                 children: [
                   Row(
                     children: [
+                      AssetPhotoThumbnail(
+                        assetId: inspection.assetId,
+                        size: 46,
+                        fallbackIcon: Icons.flight_takeoff_rounded,
+                        fallbackTone: statusToneForCode(status),
+                      ),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Text(
                           inspection.assetName ?? inspection.assetId,
@@ -723,6 +740,7 @@ class _TrackingTab extends StatelessWidget {
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                       ),
+                      const SizedBox(width: 8),
                       StatusPill(
                         label: localizedInspectionStatus(l10n, status),
                         tone: statusToneForCode(status),
@@ -785,14 +803,16 @@ class _TrackingTab extends StatelessWidget {
                     const SizedBox(height: 10),
                     OutlinedButton.icon(
                       key: const Key('inspection-order-chat-btn'),
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => OrderChatPage(
-                            requestId: inspection.serviceRequestId!.trim(),
-                          ),
-                        ),
-                      ),
-                      icon: const Icon(Icons.support_agent_outlined, size: 18),
+                      onPressed: () {
+                        final reqId = inspection.serviceRequestId!.trim();
+                        pushRouteOrPage(
+                          context,
+                          location: '/requests/$reqId/chat',
+                          fallbackBuilder: (_) =>
+                              OrderChatPage(requestId: reqId),
+                        );
+                      },
+                      icon: const GlassChatIcon(size: 18),
                       label: Text(l10n.orderChatTitle),
                     ),
                   ],
@@ -857,35 +877,16 @@ class _TrackingTab extends StatelessWidget {
                       style: Theme.of(context).textTheme.bodySmall,
                     )
                   else
-                    for (final s in bundle.fieldSessions)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Row(
-                          children: [
-                            StatusPill(
-                              label: localizedFieldSessionStatus(
-                                l10n,
-                                s.status,
-                              ),
-                              tone: statusToneForCode(s.status),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                formatDateTimeShort(s.startedAt),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                        subtitle: Text(
-                          s.outcomeNotes ??
-                              s.abortReason ??
-                              s.postponementReason ??
-                              s.preFlightChecklistNote ??
-                              '',
-                        ),
+                    for (
+                      var idx = 0;
+                      idx < bundle.fieldSessions.length;
+                      idx++
+                    ) ...[
+                      if (idx > 0) const Divider(height: 20),
+                      _CustomerFieldSessionRow(
+                        session: bundle.fieldSessions[idx],
                       ),
+                    ],
                 ],
               ),
             ),
@@ -925,11 +926,17 @@ class _TrackingTab extends StatelessWidget {
                       for (final ev in group.items)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          leading: Icon(
-                            ev.isVideo
-                                ? Icons.videocam_outlined
-                                : Icons.photo_outlined,
-                          ),
+                          leading: ev.hasVisualPreview
+                              ? _EvidenceThumbBadge(
+                                  inspectionId: inspection.id,
+                                  evidence: ev,
+                                )
+                              : LeadingGlyphBadge(
+                                  icon: ev.isVideo
+                                      ? Icons.videocam_outlined
+                                      : Icons.photo_outlined,
+                                  size: 52,
+                                ),
                           title: Text(ev.fileName),
                           subtitle: Text(
                             [
@@ -982,70 +989,114 @@ class _TrackingTab extends StatelessWidget {
                         ),
                       ),
                       for (final f in group.items) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                        Builder(
+                          builder: (context) {
+                            final linkedEv = f.evidenceId != null
+                                ? evidenceById[f.evidenceId!]
+                                : null;
+                            final showThumb =
+                                linkedEv != null && linkedEv.hasVisualPreview;
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Expanded(
-                                    child: Text(
-                                      f.findingCode.trim().isNotEmpty
-                                          ? '${f.findingCode.trim()} · ${f.defectLabel}'
-                                          : f.defectLabel,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
+                                  if (showThumb) ...[
+                                    Material(
+                                      color: Colors.transparent,
+                                      borderRadius: BorderRadius.circular(10),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        onTap: busy
+                                            ? null
+                                            : () => onTapEvidence(linkedEv),
+                                        child: _EvidenceThumbBadge(
+                                          inspectionId: inspection.id,
+                                          evidence: linkedEv,
+                                          size: 52,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  StatusPill(
-                                    label: localizedFindingSeverity(
-                                      l10n,
-                                      f.severity,
+                                    const SizedBox(width: 12),
+                                  ],
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                f.findingCode.trim().isNotEmpty
+                                                    ? '${f.findingCode.trim()} · ${f.defectLabel}'
+                                                    : f.defectLabel,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                            StatusPill(
+                                              label: localizedFindingSeverity(
+                                                l10n,
+                                                f.severity,
+                                              ),
+                                              tone: statusToneForCode(
+                                                f.severity,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        if (_meaningfulFindingNote(f)
+                                            case final note?) ...[
+                                          const SizedBox(height: 4),
+                                          Text.rich(
+                                            TextSpan(
+                                              children: [
+                                                TextSpan(
+                                                  text: '${l10n.noteLabel}: ',
+                                                  style: const TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                TextSpan(text: note),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                        if ((f.evidenceLatitude != null &&
+                                                f.evidenceLongitude != null) ||
+                                            (f.evidenceCaptureTime != null &&
+                                                f
+                                                    .evidenceCaptureTime!
+                                                    .isNotEmpty)) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            [
+                                              if (f.evidenceLatitude != null &&
+                                                  f.evidenceLongitude != null)
+                                                'GPS ${f.evidenceLatitude!.toStringAsFixed(6)}, ${f.evidenceLongitude!.toStringAsFixed(6)}',
+                                              if (f.evidenceCaptureTime !=
+                                                      null &&
+                                                  f
+                                                      .evidenceCaptureTime!
+                                                      .isNotEmpty)
+                                                formatDateTimeShort(
+                                                  f.evidenceCaptureTime!,
+                                                ),
+                                            ].join(' · '),
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                        ],
+                                      ],
                                     ),
-                                    tone: statusToneForCode(f.severity),
                                   ),
                                 ],
                               ),
-                              if (_meaningfulFindingNote(f)
-                                  case final note?) ...[
-                                const SizedBox(height: 4),
-                                Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      TextSpan(
-                                        text: '${l10n.noteLabel}: ',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      TextSpan(text: note),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                              if ((f.evidenceLatitude != null &&
-                                      f.evidenceLongitude != null) ||
-                                  (f.evidenceCaptureTime != null &&
-                                      f.evidenceCaptureTime!.isNotEmpty)) ...[
-                                const SizedBox(height: 4),
-                                Text(
-                                  [
-                                    if (f.evidenceLatitude != null &&
-                                        f.evidenceLongitude != null)
-                                      'GPS ${f.evidenceLatitude!.toStringAsFixed(6)}, ${f.evidenceLongitude!.toStringAsFixed(6)}',
-                                    if (f.evidenceCaptureTime != null &&
-                                        f.evidenceCaptureTime!.isNotEmpty)
-                                      formatDateTimeShort(
-                                        f.evidenceCaptureTime!,
-                                      ),
-                                  ].join(' · '),
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ],
-                          ),
+                            );
+                          },
                         ),
                         const Divider(),
                       ],
@@ -1829,6 +1880,229 @@ class _InvoiceLine extends StatelessWidget {
         children: [
           Text(label, style: Theme.of(context).textTheme.bodySmall),
           Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
+
+class _CustomerFieldSessionRow extends StatelessWidget {
+  const _CustomerFieldSessionRow({required this.session});
+
+  final FieldSessionSummary session;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final summary = parseCustomerFieldSessionSummary(session);
+    final timeLabel = session.endedAt != null && session.endedAt!.isNotEmpty
+        ? '${formatDateTimeShort(session.startedAt)} → ${formatDateTimeShort(session.endedAt)}'
+        : formatDateTimeShort(session.startedAt);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            StatusPill(
+              label: localizedFieldSessionStatus(l10n, session.status),
+              tone: statusToneForCode(session.status),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                timeLabel,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ],
+        ),
+        if (summary.reason != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            summary.reason!,
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+        if (summary.inspectedItems.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final item in summary.inspectedItems)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: item.completed
+                        ? AppTheme.success.withValues(alpha: 0.08)
+                        : scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: item.completed
+                          ? AppTheme.success.withValues(alpha: 0.28)
+                          : scheme.outlineVariant,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        item.completed
+                            ? Icons.check_circle_rounded
+                            : Icons.info_outline_rounded,
+                        size: 14,
+                        color: item.completed
+                            ? AppTheme.success
+                            : scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          item.label,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class CustomerFieldSessionSummary {
+  const CustomerFieldSessionSummary({
+    this.inspectedItems = const <({String label, bool completed})>[],
+    this.reason,
+  });
+
+  final List<({String label, bool completed})> inspectedItems;
+  final String? reason;
+}
+
+final _checklistSegmentPattern = RegExp(
+  r'^\[(✓|x|!|\s)\]\s*(.+)$',
+  caseSensitive: false,
+);
+final _inspectedPrefixPattern = RegExp(
+  r'^Inspected:\s*(.+)$',
+  caseSensitive: false,
+);
+
+/// Extracts customer-relevant building checkpoints and halt reasons from a
+/// field session while stripping internal pilot/aircraft safety checklist items.
+CustomerFieldSessionSummary parseCustomerFieldSessionSummary(
+  FieldSessionSummary session,
+) {
+  final haltReason = [session.abortReason, session.postponementReason]
+      .whereType<String>()
+      .map((s) => s.trim())
+      .firstWhere((s) => s.isNotEmpty, orElse: () => '');
+
+  final rawOutcome = session.outcomeNotes?.trim() ?? '';
+  if (rawOutcome.isEmpty) {
+    return CustomerFieldSessionSummary(
+      reason: haltReason.isEmpty ? null : haltReason,
+    );
+  }
+
+  final parts = rawOutcome
+      .split(RegExp(r'\s*·\s*|\r?\n'))
+      .map((p) => p.trim())
+      .where((p) => p.isNotEmpty)
+      .toList();
+
+  var hasChecklistMarkers = false;
+  final inspected = <({String label, bool completed})>[];
+
+  for (final part in parts) {
+    final match = _checklistSegmentPattern.firstMatch(part);
+    if (match == null) continue;
+    hasChecklistMarkers = true;
+    final marker = match.group(1)!;
+    final body = match.group(2)!.trim();
+    final inspectedMatch = _inspectedPrefixPattern.firstMatch(body);
+    if (inspectedMatch == null) continue;
+    final label = inspectedMatch.group(1)!.trim();
+    if (label.isEmpty) continue;
+    inspected.add((
+      label: label,
+      completed: marker == '✓' || marker.toLowerCase() == 'x',
+    ));
+  }
+
+  final fallbackRemark = !hasChecklistMarkers ? rawOutcome : '';
+  final resolvedReason = haltReason.isNotEmpty
+      ? haltReason
+      : (fallbackRemark.isNotEmpty ? fallbackRemark : null);
+
+  return CustomerFieldSessionSummary(
+    inspectedItems: inspected,
+    reason: resolvedReason,
+  );
+}
+
+class _EvidenceThumbBadge extends StatelessWidget {
+  const _EvidenceThumbBadge({
+    required this.inspectionId,
+    required this.evidence,
+    this.size = 54,
+  });
+
+  final String inspectionId;
+  final InspectionEvidence evidence;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = LeadingGlyphBadge(
+      icon: evidence.isVideo ? Icons.videocam_outlined : Icons.photo_outlined,
+      size: size,
+    );
+    final thumb = AuthenticatedBytesImage(
+      path:
+          '/inspections/$inspectionId/evidence/${evidence.id}/content?variant=thumb',
+      width: size,
+      height: size,
+      borderRadius: BorderRadius.circular(10),
+      fallback: fallback,
+    );
+    if (!evidence.isVideo) return thumb;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          thumb,
+          Center(
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.play_arrow_rounded,
+                size: 16,
+                color: Colors.white,
+              ),
+            ),
+          ),
         ],
       ),
     );
