@@ -15,6 +15,7 @@ import 'package:smart_drone_inspection/features/auth/domain/models/auth_user.dar
 import 'package:smart_drone_inspection/features/auth/domain/models/user_role.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/finance_history.dart';
 import 'package:smart_drone_inspection/features/contracts/domain/models/service_request.dart';
+import 'package:smart_drone_inspection/features/contracts/presentation/pages/contracts_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/create_service_request_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/finance_history_page.dart';
 import 'package:smart_drone_inspection/features/contracts/presentation/pages/service_request_detail_page.dart';
@@ -87,6 +88,49 @@ Widget _wrapApp(
 }
 
 void main() {
+  testWidgets('ContractsPage filters cancelled requests', (tester) async {
+    final requests = [
+      for (final status in ['ACCEPTED', 'CANCELLED'])
+        ServiceRequest.fromJson({
+          'id': 'request-$status',
+          'description': 'Request $status',
+          'requestedFrom': '2026-12-15',
+          'status': status,
+        }),
+    ];
+
+    await tester.pumpWidget(
+      _wrapApp(const ContractsPage(), [
+        authNotifierProvider.overrideWith(
+          _RejectingNonCustomerAuthNotifier.new,
+        ),
+        assetListProvider.overrideWith(() => _StubAssetsNotifier(const [])),
+        serviceRequestsProvider.overrideWith(
+          () => _StubRequestsNotifier(requests),
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Request ACCEPTED'), findsOneWidget);
+    final chips = tester.widgetList<ChoiceChip>(find.byType(ChoiceChip));
+    expect(chips.map((chip) => (chip.label as Text).data), [
+      'All',
+      'Open',
+      'Quoted',
+      'Contract signed',
+      'Assigned',
+      'Cancelled',
+    ]);
+
+    final cancelledFilter = find.widgetWithText(ChoiceChip, 'Cancelled');
+    await tester.ensureVisible(cancelledFilter);
+    await tester.tap(cancelledFilter);
+    await tester.pumpAndSettle();
+    expect(find.text('Request CANCELLED'), findsOneWidget);
+    expect(find.text('Request ACCEPTED'), findsNothing);
+  });
+
   testWidgets(
     'LoginPage displays Customer-only rejection banner and registration link',
     (tester) async {

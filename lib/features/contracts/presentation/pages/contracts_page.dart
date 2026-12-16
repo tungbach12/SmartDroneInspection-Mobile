@@ -89,7 +89,6 @@ class _ContractsPageState extends ConsumerState<ContractsPage> {
                   'ALL',
                   'OPEN',
                   'QUOTED',
-                  'ACCEPTED',
                   'CONTRACT_SIGNED',
                   'ASSIGNED',
                   'CANCELLED',
