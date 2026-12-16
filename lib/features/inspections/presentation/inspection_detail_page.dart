@@ -1521,6 +1521,11 @@ class _SettlementTab extends StatelessWidget {
                         ),
                         value: '-${formatVnd(payment.depositAmount)}',
                       ),
+                      if (isPaid && payment.balanceAmount != null)
+                        _InvoiceLine(
+                          label: l10n.settlementPaidAfterDeposit,
+                          value: formatVnd(payment.balanceAmount),
+                        ),
                       const Divider(height: 18),
                     ],
                     Row(
@@ -1569,6 +1574,8 @@ class _SettlementTab extends StatelessWidget {
                           ? l10n.paymentStatusPaid
                           : overdue
                           ? l10n.paymentOverdue
+                          : payment?.paymentDueAt == null
+                          ? l10n.paymentStatusDue
                           : l10n.paymentDueOn(
                               formatDateShort(payment?.paymentDueAt),
                             ),
@@ -1726,11 +1733,6 @@ class _SettlementTab extends StatelessWidget {
                           ),
                           const SizedBox(height: 12),
                         ],
-                        Text(
-                          l10n.net15Notice,
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        const SizedBox(height: 14),
                         FilledButton.icon(
                           key: const Key('pay-sepay-btn'),
                           onPressed: busy ? null : onPaySepay,

@@ -646,6 +646,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get totalPaid => 'Tổng đã thanh toán';
 
   @override
+  String get settlementPaidAfterDeposit => 'Đã thanh toán sau cọc';
+
+  @override
   String get acceptReport => 'Nghiệm thu báo cáo';
 
   @override

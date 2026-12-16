@@ -206,6 +206,13 @@ void main() {
       expect(status.paymentDueAt, '2026-01-01T00:00:00Z');
       expect(status.isPaymentOverdue(DateTime.utc(2026, 11, 19)), isTrue);
       expect(status.isPaymentOverdue(DateTime.utc(2025, 12, 1)), isFalse);
+      expect(status.isPaymentOverdue(DateTime.utc(2026, 1, 1)), isFalse);
+      final settled = ReportPaymentStatus.fromJson({
+        'paid': true,
+        'paymentStatus': 'PAID',
+        'paymentDueAt': status.paymentDueAt,
+      });
+      expect(settled.isPaymentOverdue(DateTime.utc(2026, 11, 19)), isFalse);
     });
 
     test('re-inspection verdicts expose verifiedAt and validUntil', () async {

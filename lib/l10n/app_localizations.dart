@@ -1274,6 +1274,12 @@ abstract class AppLocalizations {
   /// **'Total paid'**
   String get totalPaid;
 
+  /// No description provided for @settlementPaidAfterDeposit.
+  ///
+  /// In en, this message translates to:
+  /// **'Balance paid after deposit'**
+  String get settlementPaidAfterDeposit;
+
   /// No description provided for @acceptReport.
   ///
   /// In en, this message translates to:

@@ -308,6 +308,7 @@ void main() {
           'depositAmount': 2000000,
           'balanceAmount': 6000000,
           'depositStatus': 'PAID',
+          'paymentDueAt': '2099-12-26T12:00:00Z',
         }),
       );
 
@@ -322,12 +323,62 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Số tiền cần thanh toán'), findsOneWidget);
+      expect(find.text('Đến hạn 26/12/2099'), findsOneWidget);
+      expect(find.textContaining('Net 15'), findsNothing);
       expect(find.textContaining('70%'), findsNothing);
       expect(find.text('8,000,000 ₫'), findsOneWidget);
       expect(find.text('-2,000,000 ₫'), findsOneWidget);
       expect(find.text('6,000,000 ₫'), findsOneWidget);
     },
   );
+
+  testWidgets('Paid invoice separates settlement from the total paid', (
+    tester,
+  ) async {
+    final bundle = CustomerInspectionBundle(
+      inspection: const Inspection(
+        id: 'insp-1',
+        assetId: 'a-1',
+        status: 'COMPLETED',
+        reportStatus: 'PUBLISHED',
+      ),
+      findings: const [],
+      reportVersions: const [
+        InspectionReportVersion(
+          id: 'ver-1',
+          versionNo: 1,
+          status: 'PUBLISHED',
+          createdAt: '2026-10-02T08:00:00Z',
+        ),
+      ],
+      paymentStatus: const ReportPaymentStatus(
+        reportAccepted: true,
+        paid: true,
+        paymentStatus: 'PAID',
+        amount: 11000000,
+        depositRate: 30,
+        depositAmount: 3300000,
+        balanceAmount: 7700000,
+        depositStatus: 'PAID',
+      ),
+    );
+
+    await tester.pumpWidget(
+      _wrapApp(
+        const InspectionDetailPage(inspectionId: 'insp-1', initialTab: 2),
+        [
+          inspectionBundleProvider('insp-1')
+              .overrideWith((ref) async => bundle),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Balance paid after deposit'), findsOneWidget);
+    expect(find.text('7,700,000 ₫'), findsOneWidget);
+    expect(find.text('Total paid'), findsOneWidget);
+    expect(find.text('11,000,000 ₫'), findsWidgets);
+  });
 
   testWidgets(
     'RegisterPage and ForgotPasswordPage show step progress and password bar',

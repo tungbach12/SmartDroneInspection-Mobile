@@ -210,6 +210,7 @@
   "serviceInvoiceTitle": "Hóa đơn dịch vụ",
   "amountToPay": "Số tiền cần thanh toán",
   "totalPaid": "Tổng đã thanh toán",
+  "settlementPaidAfterDeposit": "Đã thanh toán sau cọc",
   "acceptReport": "Nghiệm thu báo cáo",
   "acceptReportConfirm": "Nghiệm thu báo cáo v{version} sẽ xác nhận bàn giao và chuyển sang bước thanh toán phí dịch vụ.",
   "@acceptReportConfirm": {"placeholders": {"version": {}}},
