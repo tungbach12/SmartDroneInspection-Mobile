@@ -1907,13 +1907,13 @@ abstract class AppLocalizations {
   /// No description provided for @depositNonRefundableNotice.
   ///
   /// In en, this message translates to:
-  /// **'Non-refundable online upfront deposit required after contract signing via Sepay VietQR or VNPay to unlock crew dispatch.'**
+  /// **'Online upfront deposit required after contract signing via Sepay VietQR or VNPay to unlock crew dispatch.'**
   String get depositNonRefundableNotice;
 
   /// No description provided for @depositPolicyQuoteLine.
   ///
   /// In en, this message translates to:
-  /// **'Contract deposit ({rate}% · {amount}): non-refundable after contract signing.'**
+  /// **'Contract deposit ({rate}% · {amount}): the allocated deposit is included in an approved full refund.'**
   String depositPolicyQuoteLine(Object rate, Object amount);
 
   /// No description provided for @depositPaidBanner.

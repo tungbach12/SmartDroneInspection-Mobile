@@ -110,6 +110,16 @@ class _FinanceHistoryPageState extends ConsumerState<FinanceHistoryPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final vi = Localizations.localeOf(context).languageCode == 'vi';
+    String statusLabel(String code) => switch (code) {
+      'REFUND_REQUESTED' => vi ? 'Chờ duyệt hoàn' : 'Refund requested',
+      'REFUND_APPROVED' => vi ? 'Chờ chuyển tiền' : 'Refund approved',
+      'REFUNDED' => vi ? 'Đã hoàn tiền' : 'Refunded',
+      'PARTIALLY_REFUNDED' =>
+        vi ? 'Đã hoàn một phần (cũ)' : 'Partial refund (legacy)',
+      'OVERDUE' => vi ? 'Quá hạn' : 'Overdue',
+      _ => localizedPaymentStatus(l10n, code),
+    };
     final hasFilter =
         _statusFilter != 'ALL' ||
         _methodFilter != 'ALL' ||
@@ -167,9 +177,15 @@ class _FinanceHistoryPageState extends ConsumerState<FinanceHistoryPage> {
                     children: [
                       for (final opt in [
                         ('ALL', l10n.filterAll),
-                        ('PAID', 'PAID'),
-                        ('PAYMENT_DUE', 'DUE'),
-                        ('OVERDUE', 'OVERDUE'),
+                        for (final code in [
+                          'PAID',
+                          'PAYMENT_DUE',
+                          'OVERDUE',
+                          'REFUND_REQUESTED',
+                          'REFUND_APPROVED',
+                          'REFUNDED',
+                        ])
+                          (code, statusLabel(code)),
                       ]) ...[
                         FilterChip(
                           selected: _statusFilter == opt.$1,
@@ -434,6 +450,30 @@ class _FinanceHistoryPageState extends ConsumerState<FinanceHistoryPage> {
                                   Text(
                                     '${_methodLabel(row.paymentMethod)}${row.reference != null ? ' · ${row.reference}' : ''}',
                                   ),
+                                  TextButton(
+                                    onPressed: () async {
+                                      final changed = await showDialog<bool>(
+                                        context: context,
+                                        barrierDismissible: false,
+                                        builder: (_) => _RefundDetails(
+                                          row: row,
+                                          repository: ref.read(
+                                            contractRepositoryProvider,
+                                          ),
+                                        ),
+                                      );
+                                      if (changed == true && mounted) {
+                                        invalidateActive();
+                                      }
+                                    },
+                                    child: Text(
+                                      Localizations.localeOf(context)
+                                                  .languageCode ==
+                                              'vi'
+                                          ? 'Lịch sử và hoàn tiền'
+                                          : 'History and refunds',
+                                    ),
+                                  ),
                                   if (row.confirmedAt != null)
                                     Text(formatDateTimeShort(row.confirmedAt)),
                                 ],
@@ -450,10 +490,7 @@ class _FinanceHistoryPageState extends ConsumerState<FinanceHistoryPage> {
                                   ),
                                   const SizedBox(height: 4),
                                   StatusPill(
-                                    label: localizedPaymentStatus(
-                                      l10n,
-                                      row.status,
-                                    ),
+                                    label: statusLabel(row.status),
                                     tone: statusToneForCode(row.status),
                                   ),
                                 ],
@@ -492,6 +529,339 @@ class _FinanceHistoryPageState extends ConsumerState<FinanceHistoryPage> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _RefundDetails extends StatefulWidget {
+  const _RefundDetails({required this.row, required this.repository});
+  final CustomerFinanceHistoryItem row;
+  final ContractRepository repository;
+  @override
+  State<_RefundDetails> createState() => _RefundDetailsState();
+}
+
+class _RefundDetailsState extends State<_RefundDetails> {
+  late final review = widget.repository.refundReview(
+    widget.row.requestId,
+    widget.row.occurrenceId,
+  );
+  late final timeline = widget.repository.financeTimeline(
+    widget.row.occurrenceId,
+  );
+  final reason = TextEditingController();
+  PlatformFile? file;
+  bool busy = false;
+  bool error = false;
+  @override
+  void dispose() {
+    reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    if (busy || reason.text.trim().isEmpty) return;
+    setState(() {
+      busy = true;
+      error = false;
+    });
+    try {
+      await widget.repository.requestFullRefund(
+        widget.row.requestId,
+        widget.row.occurrenceId,
+        reason.text,
+        await file?.readAsBytes(),
+        file?.name,
+      );
+      if (mounted) Navigator.pop(context, true);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          error = true;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vi = Localizations.localeOf(context).languageCode == 'vi';
+    final labels = vi
+        ? {
+            'REQUESTED': 'Chờ duyệt',
+            'APPROVED': 'Đã duyệt, chờ chuyển tiền',
+            'REJECTED': 'Đã từ chối',
+            'REFUNDED': 'Đã hoàn tiền',
+            'DEPOSIT_ALLOCATED': 'Cọc phân bổ',
+            'PAYMENT_DUE': 'Cần thanh toán',
+            'PAYMENT_SETTLED': 'Đã thanh toán',
+            'ORDER_OPENED': 'Tạo lệnh',
+            'ORDER_CANCELLED': 'Hủy lệnh',
+          }
+        : <String, String>{};
+    final failed = Text(
+      vi ? 'Không thể tải lịch sử.' : 'Unable to load history.',
+    );
+    return AlertDialog(
+      title: Text(vi ? 'Giao dịch và hoàn tiền' : 'Transactions and refunds'),
+      scrollable: true,
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FutureBuilder(
+            future: timeline,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return failed;
+              final data = snapshot.data;
+              if (data == null) return const LinearProgressIndicator();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final e in data['entries'] as List)
+                    if ([
+                      'DEPOSIT_ALLOCATED',
+                      'PAYMENT_SETTLED',
+                    ].contains(e['kind']))
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text(
+                          labels[e['kind']] ??
+                              (e['kind'] == 'PAYMENT_SETTLED'
+                                  ? 'Balance paid'
+                                  : 'Deposit allocated'),
+                        ),
+                        subtitle: Text(formatVnd(e['amount'])),
+                        children: [
+                          Text(formatDateTimeShort(e['at'])),
+                          if (e['reference'] != null) Text(e['reference']),
+                          if (e['kind'] == 'PAYMENT_SETTLED' &&
+                              data['dueAt'] != null)
+                            Text(
+                              [
+                                vi ? 'Hạn trả' : 'Due',
+                                formatDateTimeShort(data['dueAt']),
+                                if ((data['lateDays'] ?? 0) > 0) ...[
+                                  data['lateDays'],
+                                  vi ? 'ngày trễ' : 'days late',
+                                ],
+                              ].join(' '),
+                            ),
+                        ],
+                      ),
+                  for (final e in data['entries'] as List)
+                    if (e['kind'] == 'REFUNDED' && e['refundId'] is String)
+                      ExpansionTile(
+                        tilePadding: EdgeInsets.zero,
+                        title: Text(vi ? 'Đã hoàn tiền' : 'Refunded'),
+                        subtitle: Text(formatVnd(e['amount'])),
+                        children: [
+                          Text(formatDateTimeShort(e['at'])),
+                          if (e['reference'] != null) Text(e['reference']),
+                          TextButton(
+                            onPressed: () async {
+                              try {
+                                final id = e['refundId'] as String;
+                                final bytes = await widget.repository
+                                    .refundReceipt(widget.row.occurrenceId, id);
+                                if (!mounted) return;
+                                await FilePicker.saveFile(
+                                  fileName: 'refund-$id.pdf',
+                                  bytes: bytes,
+                                );
+                              } catch (_) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        vi
+                                            ? 'Không tải được biên lai.'
+                                            : 'Could not download receipt.',
+                                      ),
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                            child: Text(
+                              vi
+                                  ? 'Tải biên lai hoàn tiền'
+                                  : 'Download refund receipt',
+                            ),
+                          ),
+                        ],
+                      ),
+                  for (final p in data['proofs'] as List)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(
+                        vi ? 'Chứng từ chuyển khoản' : 'Transfer proof',
+                      ),
+                      children: [
+                        Text(
+                          [
+                            formatDateTimeShort(p['transferredAt']),
+                            p['reference'],
+                            p['bank'],
+                            p['maskedAccount'],
+                          ].join(' · '),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            try {
+                              final (bytes, name) = await widget.repository
+                                  .transferReceipt(
+                                    widget.row.occurrenceId,
+                                    p['id'],
+                                  );
+                              if (!mounted) return;
+                              await FilePicker.saveFile(
+                                fileName: name,
+                                bytes: bytes,
+                              );
+                            } catch (_) {
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      vi
+                                          ? 'Không tải được biên lai.'
+                                          : 'Could not download receipt.',
+                                    ),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          child: Text(vi ? 'Tải chứng từ' : 'Download proof'),
+                        ),
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+          const Divider(),
+          FutureBuilder(
+            future: review,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) return failed;
+              final data = snapshot.data;
+              if (data == null) return const LinearProgressIndicator();
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (data['eligible'] == true)
+                    Text(
+                      [
+                        vi ? 'Hoàn toàn bộ' : 'Full refund',
+                        formatVnd(data['amount']),
+                      ].join(' · '),
+                    ),
+                  if (data['eligible'] == true && data['deadline'] != null)
+                    Text(
+                      [
+                        vi ? 'Hạn yêu cầu' : 'Request by',
+                        formatDateTimeShort(data['deadline']),
+                      ].join(' '),
+                    ),
+                  for (final h in data['history'] as List)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(
+                        labels[h['status']] ??
+                            const {
+                              'REQUESTED': 'Refund requested',
+                              'APPROVED': 'Approved, transfer pending',
+                              'REJECTED': 'Refund declined',
+                              'REFUNDED': 'Refunded',
+                            }[h['status']] ??
+                            'Refund',
+                      ),
+                      subtitle: Text(formatVnd(h['amount'])),
+                      children: [
+                        Text(formatDateTimeShort(h['requestedAt'])),
+                        for (final text in [
+                          h['reason'],
+                          h['rejection'],
+                          h['transferReference'],
+                        ].whereType<String>())
+                          Text(text),
+                      ],
+                    ),
+                  if (data['eligible'] == true) ...[
+                    TextField(
+                      controller: reason,
+                      enabled: !busy,
+                      maxLength: 2000,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        labelText: vi ? 'Lý do hoàn tiền' : 'Refund reason',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () async {
+                              if (file != null) {
+                                setState(() {
+                                  file = null;
+                                  error = false;
+                                });
+                                return;
+                              }
+                              try {
+                                final result = await FilePicker.pickFiles();
+                                if (mounted && result.isNotEmpty) {
+                                  final selected = result.first;
+                                  final length = await selected.length();
+                                  if (!mounted) return;
+                                  setState(() {
+                                    error = length > 10485760 || length == 0;
+                                    file = error ? null : selected;
+                                  });
+                                }
+                              } catch (_) {
+                                if (mounted) {
+                                  setState(() => error = true);
+                                }
+                              }
+                            },
+                      child: Text(
+                        file != null
+                            ? [vi ? 'Bỏ tệp' : 'Remove', file?.name].join(' ')
+                            : (vi
+                                  ? 'Đính kèm bằng chứng (tùy chọn)'
+                                  : 'Attach evidence (optional)'),
+                      ),
+                    ),
+                    if (error)
+                      Text(
+                        vi
+                            ? 'Kiểm tra tệp và trạng thái yêu cầu.'
+                            : 'Check the file and request status.',
+                      ),
+                    FilledButton(
+                      onPressed: busy || reason.text.trim().isEmpty
+                          ? null
+                          : submit,
+                      child: Text(
+                        vi ? 'Yêu cầu hoàn 100%' : 'Request full refund',
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: busy ? null : () => Navigator.pop(context),
+          child: Text(context.l10n.close),
+        ),
+      ],
     );
   }
 }

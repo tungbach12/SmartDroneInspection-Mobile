@@ -990,11 +990,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get depositNonRefundableNotice =>
-      'Khoản cọc trực tuyến không hoàn lại sau khi ký hợp đồng qua Sepay VietQR hoặc VNPay để mở khóa điều phối đội bay.';
+      'Khoản cọc trực tuyến sau khi ký hợp đồng qua Sepay VietQR hoặc VNPay để mở khóa điều phối đội bay.';
 
   @override
   String depositPolicyQuoteLine(Object rate, Object amount) {
-    return 'Đặt cọc khi ký hợp đồng ($rate% · $amount): không hoàn lại.';
+    return 'Đặt cọc khi ký hợp đồng ($rate% · $amount): phần cọc phân bổ được hoàn khi yêu cầu hoàn toàn bộ được duyệt.';
   }
 
   @override

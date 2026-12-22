@@ -15,6 +15,73 @@ class ContractRepository {
 
   final Dio _dio;
 
+  Future<Map<String, dynamic>> refundReview(
+    String requestId,
+    String occurrenceId,
+  ) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/contracts/requests/$requestId/occurrences/$occurrenceId/refunds',
+    );
+    return response.data!;
+  }
+
+  Future<Map<String, dynamic>> financeTimeline(String occurrenceId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/contracts/finance-timeline/$occurrenceId',
+    );
+    return response.data!;
+  }
+
+  Future<Uint8List> refundReceipt(String occurrenceId, String refundId) async {
+    final response = await _dio.get<List<int>>(
+      '/contracts/finance-timeline/$occurrenceId/refunds/$refundId/receipt',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    if (response.headers.value('content-type')?.split(';').first !=
+        'application/pdf') {
+      throw const FormatException();
+    }
+    return Uint8List.fromList(response.data!);
+  }
+
+  Future<(Uint8List, String)> transferReceipt(
+    String occurrenceId,
+    String proofId,
+  ) async {
+    final response = await _dio.get<List<int>>(
+      '/contracts/finance-timeline/$occurrenceId/proofs/$proofId',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    final type = response.headers.value('content-type')?.split(';').first;
+    final ext = switch (type) {
+      'application/pdf' => 'pdf',
+      'image/webp' => 'webp',
+      'image/png' => 'png',
+      'image/jpeg' => 'jpg',
+      _ => throw const FormatException(),
+    };
+    return (Uint8List.fromList(response.data!), 'receipt-$proofId.$ext');
+  }
+
+  Future<void> requestFullRefund(
+    String requestId,
+    String occurrenceId,
+    String reason,
+    Uint8List? evidence,
+    String? name,
+  ) async {
+    final form = FormData.fromMap({'reason': reason.trim()});
+    if (evidence != null) {
+      form.files.add(
+        MapEntry('files', MultipartFile.fromBytes(evidence, filename: name)),
+      );
+    }
+    await _dio.post<dynamic>(
+      '/contracts/requests/$requestId/occurrences/$occurrenceId/refunds/request',
+      data: form,
+    );
+  }
+
   Future<ApiResult<int>> getSchedulingPolicyLeadDays() async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(

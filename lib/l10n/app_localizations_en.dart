@@ -986,11 +986,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get depositNonRefundableNotice =>
-      'Non-refundable online upfront deposit required after contract signing via Sepay VietQR or VNPay to unlock crew dispatch.';
+      'Online upfront deposit required after contract signing via Sepay VietQR or VNPay to unlock crew dispatch.';
 
   @override
   String depositPolicyQuoteLine(Object rate, Object amount) {
-    return 'Contract deposit ($rate% · $amount): non-refundable after contract signing.';
+    return 'Contract deposit ($rate% · $amount): the allocated deposit is included in an approved full refund.';
   }
 
   @override
