@@ -90,6 +90,27 @@ void main() {
         InterceptorsWrapper(
           onRequest: (options, handler) {
             requests.add(options);
+            if (options.method == 'POST' &&
+                options.path ==
+                    '/contracts/requests/req-1/occurrences/occ-1/refunds/request') {
+              handler.resolve(Response(requestOptions: options, statusCode: 200));
+              return;
+            }
+            if (options.method == 'GET' &&
+                options.path.startsWith('/contracts/finance-timeline/occ-1/refunds/')) {
+              final pdf = options.path.endsWith('/refund-1/receipt');
+              handler.resolve(
+                Response(
+                  requestOptions: options,
+                  statusCode: 200,
+                  headers: Headers.fromMap({
+                    'content-type': [pdf ? 'application/pdf' : 'text/html'],
+                  }),
+                  data: <int>[37, 80, 68, 70],
+                ),
+              );
+              return;
+            }
             if (options.method == 'GET' &&
                 options.path == '/contracts/requests/scheduling-policy') {
               handler.resolve(
@@ -244,6 +265,31 @@ void main() {
         ),
       );
       repo = ContractRepository(dio);
+    });
+
+    test('requests a full refund with evidence and no editable amount', () async {
+      await repo.requestFullRefund(
+        'req-1',
+        'occ-1',
+        '  Accepted by mistake  ',
+        Uint8List.fromList([37, 80, 68, 70]),
+        'review.pdf',
+      );
+      final form = requests.single.data as FormData;
+      expect(form.fields.single.key, 'reason');
+      expect(form.fields.single.value, 'Accepted by mistake');
+      expect(form.files.single.key, 'files');
+      expect(form.files.single.value.filename, 'review.pdf');
+    });
+
+    test('downloads the chosen refund PDF and rejects HTML', () async {
+      final pdf = await repo.refundReceipt('occ-1', 'refund-1');
+      expect(pdf, [37, 80, 68, 70]);
+      expect(requests.single.responseType, ResponseType.bytes);
+      await expectLater(
+        repo.refundReceipt('occ-1', 'refund-2'),
+        throwsFormatException,
+      );
     });
 
     test('lists, creates, accepts quote with optimistic rowVersion, and posts chat', () async {
